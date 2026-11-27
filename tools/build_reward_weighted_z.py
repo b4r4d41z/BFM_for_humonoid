@@ -26,13 +26,16 @@ def main():
     p.add_argument('--cluster-tasks',type=Path,nargs='+',default=[])
     p.add_argument('--comparison-dir',type=Path)
     p.add_argument('--timesteps',type=int,nargs='+',help='Retained obs rows for comparison (default first/middle/last)')
+    p.add_argument('--subset', choices=['train', 'validation'], default='train')
+    p.add_argument('--feature-cache', type=Path, help='Defaults to the cache beside the dataset manifest')
     a = p.parse_args()
     if (a.cluster_tasks or a.comparison_dir or a.timesteps) and not a.baseline_task:
         p.error('Comparison options require --baseline-task')
     if a.annotation_template and a.baseline_task:p.error('Annotation template mode does not produce a task to compare')
     runtime = VisualRuntime(a.checkpoint,a.device)
     result = build(runtime,a.references,a.output,beta=a.beta,component=a.reward,annotations=a.annotations,
-                   hand=a.hand,scale_m=a.scale_m,batch_size=a.batch_size,template=a.annotation_template)
+                   hand=a.hand,scale_m=a.scale_m,batch_size=a.batch_size,template=a.annotation_template,
+                   split=a.subset, feature_cache=a.feature_cache)
     if a.annotation_template:
         print(f'Annotation template: {a.output}; replace nulls with measured rewards before inference')
         return

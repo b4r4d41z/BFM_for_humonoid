@@ -26,11 +26,11 @@ def spectrum(times, embeddings, grid):
     return np.interp(grid, freq, power, left=0, right=0), float(np.mean(np.sum(b*b, axis=1)))
 
 
-def analyze_frequency(runtime, references, artifact, output, batch_size=8, bins=128):
+def analyze_frequency(runtime, references, artifact, output, batch_size=8, bins=128, *, split='train', feature_cache=None):
     saved = torch.load(artifact, map_location='cpu', weights_only=True)
     validate_artifact(saved, runtime.checkpoint_sha256)
     if saved['latent_dim'] != runtime.model.cfg.latent_dim or bins < 8: raise ValueError('Invalid dimension/grid')
-    episodes = {e['episode_id']: e for e in episode_embeddings(runtime, references, batch_size) if e['success'] is True}
+    episodes = {e['episode_id']: e for e in episode_embeddings(runtime, references, batch_size, split, feature_cache) if e['success'] is True}
     if set(episodes) != {e['episode_id'] for e in saved['episodes']}: raise ValueError('Reference episode IDs changed')
     prepared, warnings, domains = [], [], set()
     for source in sorted(saved['episodes'], key=lambda e: e['episode_id']):

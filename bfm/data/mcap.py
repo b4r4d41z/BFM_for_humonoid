@@ -70,8 +70,19 @@ def lifecycle(records, episode_id, action_times):
                 raise ValueError('Episode lifecycle event is missing episode_id')
             event_type = event.get('event_type')
             if event_type is not None:
-                if event.get('event_schema_version') != 1 or event_type not in ('recording_started', 'recording_end_requested', 'recording_result'):
+                if event.get('event_schema_version') != 1 or event_type not in (
+                    'recording_started',
+                    'recording_ready',
+                    'recording_end_requested',
+                    'recording_result'
+                ):
                     raise ValueError('Unsupported episode lifecycle event schema/type')
+
+                if event_type == 'recording_ready':
+                    if identity != episode_id or identity != current_id:
+                        raise ValueError('Recording readiness episode mismatch')
+                    continue
+
                 generation += 1
                 current_id = identity
                 active = event_type == 'recording_started'

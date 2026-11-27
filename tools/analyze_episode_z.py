@@ -13,8 +13,11 @@ def main():
     p.add_argument('--checkpoint',required=True);p.add_argument('--references',required=True)
     p.add_argument('--task-z',required=True);p.add_argument('--output-dir',required=True)
     p.add_argument('--device',default='cpu');p.add_argument('--batch-size',type=int,default=8)
+    p.add_argument('--subset', choices=['train', 'validation'], default='train')
+    p.add_argument('--feature-cache', type=Path, help='Defaults to the cache beside the dataset manifest')
     a=p.parse_args()
-    print(json.dumps(analyze(VisualRuntime(a.checkpoint,a.device),a.references,a.task_z,a.output_dir,a.batch_size),indent=2))
+    print(json.dumps(analyze(VisualRuntime(a.checkpoint,a.device),a.references,a.task_z,a.output_dir,a.batch_size,
+                             split=a.subset, feature_cache=a.feature_cache),indent=2))
 
 
 if __name__=='__main__':main()

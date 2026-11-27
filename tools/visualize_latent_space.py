@@ -20,7 +20,11 @@ def main():
     p.add_argument('--random-count',type=int,default=32)
     p.add_argument('--output',help='Output stem for CSV and SVG')
     p.add_argument('--method',choices=['pca','umap'],default='pca')
+    p.add_argument('--subset', choices=['train', 'validation'], default='train')
+    p.add_argument('--feature-cache', type=Path, help='Defaults to the cache beside the dataset manifest')
     a=p.parse_args()
+    if not a.dataset and (a.subset != 'train' or a.feature_cache):
+        p.error('--subset and --feature-cache require --dataset')
     if a.analysis:
         if not a.output_dir or a.method != 'pca' or a.checkpoint or a.dataset or a.embeddings or a.task_z or a.output:
             p.error('--analysis requires --output-dir and PCA, without legacy source options')
@@ -37,7 +41,7 @@ def main():
         saved=torch.load(a.embeddings,weights_only=True,map_location='cpu')
         if saved['checkpoint_sha256']!=runtime.checkpoint_sha256:raise ValueError('Embedding checkpoint mismatch')
         episodes=saved['episodes']
-    elif a.dataset:episodes=episode_embeddings(runtime,a.dataset)
+    elif a.dataset:episodes=episode_embeddings(runtime, a.dataset, split=a.subset, feature_cache=a.feature_cache)
     for e in episodes:
         metadata={'episode':e['episode_id'],'success':e['success']}
         points.extend(e['embeddings']);labels.extend([{'source':'B(s)',**metadata} for _ in e['embeddings']])

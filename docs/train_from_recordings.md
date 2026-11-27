@@ -4,31 +4,54 @@ From the repository root, with `requirements-vision.txt` installed and the local
 `models/dinov2-small` Git LFS weights materialized:
 
 ```bash
-python tools/convert_recordings.py /path/to/raw_recordings
-python tools/train_from_zarr.py data/zarr
+python tools/prepare_dataset.py --input /path/to/raw_recordings \
+  --dataset-name orange_left --split-count 100 10 10 --split-seed 42 --device cuda:0
+python tools/train_from_zarr.py data/zarr_decoupled_v4/orange_left --device cuda:0
 ```
 
-The conversion command takes a raw episode directory or a directory recursively
-containing episodes with `episode.json`. The launcher reads authoritative
-`recording_code.commit_sha`, calls the strict converter, validates each store,
-and automatically writes the existing Sharpa manifest. It never starts training.
-The independent Zarr-only trainer validates the manifest and all visual training
-fields, then calls `bfm.fb.trainer.train` with `configs/fb/vision_offline.yaml`.
-It never reads MCAP or regenerates converted data. CUDA is selected when available.
-It does not change the model, objective, action contract, or observation pipeline.
+Preparation converts the recordings, assigns whole episodes, and then builds one
+frozen DINOv2 cache for every episode. The default contract is decoupled-v4.
+Use `--contract v4` or `--contract v3` for other recordings and select a matching
+training configuration with `--config`. The default output follows the contract's
+existing Zarr directory, with an optional dataset-name subdirectory. Use
+`--output /path/to/prepared` to set the complete dataset directory. Raw recordings
+stay at the input path.
+
+Conversion accepts a raw episode directory or a directory containing episodes
+with `episode.json`. It reads authoritative `recording_code.commit_sha`, calls the
+strict converter, validates each store, and writes the existing Sharpa manifest.
+The unified command stops at the first failed stage and identifies that stage.
+If conversion reports failed recordings, the successful stores and conversion
+report remain available for review and for standalone splitting and caching.
 
 ```text
-data/
-  current_sample/<raw regression episode>/
-  zarr/
-    .gitkeep
-    episode-<sha256 of source episode ID>.zarr/
-    manifest.json
+data/zarr_decoupled_v4/orange_left/
+  episode-<sha256 of source episode ID>.zarr/
+  manifest.json
+  conversion_report.json
+  split.json
+  feature_cache/
 ```
 
-Converted data and the manifest are generated and ignored by Git. There was no
-`data/sorting_food` storage path in the current branch to migrate; task identifiers
-remain unchanged. Legacy measured-v2 training configurations are unaffected.
+Use `--split-ratio 0.8 0.1 0.1` or provide three exact counts that sum to the
+number of converted episodes. The defaults are 80/10/10 and seed 42. Ratio
+rounding assigns remaining episodes by largest fractional remainder, breaking
+ties in train, validation, test order. Small datasets can have empty subsets.
+A saved split is reused when preparation is repeated with the same inputs and
+assignments. A stale split must be explicitly regenerated before loading a subset.
+
+For independent stages or existing converted data:
+
+```bash
+python tools/convert_recordings.py /path/to/raw_recordings --output /path/to/prepared
+python tools/split_dataset.py /path/to/prepared --split-ratio 0.8 0.1 0.1 --split-seed 42
+python tools/build_feature_cache.py /path/to/prepared --device cuda:0
+```
+
+Running `split_dataset.py` on an existing dataset replaces its assignment file.
+It reads the manifest and source episode IDs and leaves Zarr stores and cached
+embeddings in place. Legacy Sharpa manifests without a sidecar still use their
+inline assignments. Legacy measured-v2 training is unaffected.
 
 Recorder-time freshness defaults are centralized in
 `configs/data_conversion/sharpa_v3.yaml`: 150 ms for each required source, matching
@@ -72,17 +95,24 @@ and its source metadata, raw MCAP bytes, conversion policy and converter version
 must match before reuse; changed sources require explicitly moving the old output
 aside. The original valid store is never overwritten.
 
-All valid `data/zarr/*.zarr` stores are discovered. Existing manifest split
-assignments are preserved; new episodes are assigned wholly to train. No automatic
-validation/test split or success filtering is invented. Duplicate episode IDs,
-invalid stores or malformed existing split assignments abort preparation.
+The stand-alone converter preserves inline manifest assignments and assigns
+new episodes to train in the manifest. Dataset loading uses `split.json` when
+present. Converted stores from the previous revision can be split and cached
+in place using the standalone commands. The converter's existing code-version
+check still applies if you ask it to reuse a store from another revision.
+
+Training loads only the train subset for Replay Buffer transitions, normalization,
+and checkpoint references. To load validation independently, construct
+`SharpaDataset(path, split="validation", observation_profile="vision_proprio_v1")`.
+A `VisualReplayBuffer` can use the same `FeatureCache` with this dataset. Loading a
+subset does not fit normalization or update a model.
 
 Each training invocation starts a new run under `runs/fb/zarr/`; it does not overwrite
 or silently resume training. For explicit resume use the existing low-level trainer.
 On CPU or limited GPUs, a short real pretrained smoke run is:
 
 ```bash
-python tools/train_from_zarr.py data/zarr \
+python tools/train_from_zarr.py data/zarr_decoupled_v4/orange_left \
   --device cpu --steps 3 --batch-size 2 --feature-batch-size 1 --reference-count 2
 ```
 
@@ -93,7 +123,7 @@ optional diagnostics; normal use needs no output path, manifest, SHA or age flag
 ## Post-training task inference and external simulator runtime
 
 ```text
-raw MCAP -> convert_recordings.py -> Zarr + manifest
+raw MCAP -> prepare_dataset.py -> Zarr + manifest + split + feature cache
 -> train_from_zarr.py -> last.pt
 -> successful reference trajectories -> build_task_z.py -> task_z.pt
 -> run_policy_ros.py -> ROS2 -> external Isaac simulator
@@ -107,13 +137,16 @@ model weights and preprocessing/normalization identity as before.
 
 ```bash
 python tools/build_task_z.py --checkpoint runs/.../last.pt \
-  --references data/zarr/manifest.json --output task_z/sorting_fruit.pt \
+  --references data/zarr_decoupled_v4/orange_left --output task_z/sorting_fruit.pt \
   --embeddings-out task_z/reference_embeddings.pt
 python tools/run_policy_ros.py --checkpoint runs/.../last.pt \
   --task-z task_z/sorting_fruit.pt --device cuda
 ```
 
 References may be a supported manifest, a directory of Zarr stores, or one store.
+Task Z and latent analysis use train episodes by default. Use `--subset validation`
+for validation references or diagnostics. These commands pick up the shared cache
+automatically and also accept `--feature-cache` for a custom cache location.
 Only episodes explicitly labelled success=true contribute to the task vector.
 The label is consumed as supplied, not independently certified by this tool.
 All retained states along each source trajectory, including final next_obs and
@@ -137,6 +170,21 @@ monotonic receive ages/skew include inference latency. Missing observations wait
 stale inputs or competing publishers stop publication. External gateway/teleop
 publishers on the control topics must relinquish control. The simulator remains
 external; live transport/control authority needs integration validation.
+
+## Offline test evaluation
+
+```bash
+python tools/evaluate_from_zarr.py data/zarr_decoupled_v4/orange_left \
+  --checkpoint runs/.../last.pt --task-z task_z/sorting_fruit.pt --device cuda:0 \
+  --output runs/.../offline_test.json
+```
+
+The command evaluates a fixed checkpoint and bound task Z on held-out test
+observations and reports per-episode and aggregate normalized action MSE against
+the recorded actions. It verifies that the test IDs do not appear in checkpoint
+training IDs or recorded task references. It reuses the shared cache and the
+checkpoint's frozen normalization. The report measures action agreement on logged
+observations. Isaac Sim and ROS rollouts use their existing commands.
 
 ## Experimental search and diagnostics
 
@@ -170,16 +218,17 @@ compression remain unchanged. To avoid DINO inference and RGB decompression in
 training updates, build a disposable derived cache, then use it in a later process:
 
 ```bash
-python tools/build_feature_cache.py data/zarr --device cuda --batch-size 32
-python tools/train_from_zarr.py data/zarr --device cuda --feature-cache data/feature_cache
-# Original online RGB/DINO path:
-python tools/train_from_zarr.py data/zarr --device cuda
+python tools/build_feature_cache.py /path/to/prepared --device cuda:0 --batch-size 32
+python tools/train_from_zarr.py /path/to/prepared --device cuda:0
 ```
 
-Both tools accept the same `--config` YAML; use matching vision and outcome
-selection. Cache construction also accepts `--output`. Its default directory is
-`data/feature_cache/`, ignored by Git. `index.json` binds the selected training
-manifest/dataset fingerprint to content-addressed `episodes/<hash>/` entries.
+Use matching vision configuration for both commands. The builder covers the
+entire dataset, including all subsets and outcomes. By default the cache lives
+in `feature_cache/` beside the manifest, where training and offline tools find
+it automatically. A custom builder `--output` can be reopened with
+`--feature-cache` or the `feature_cache` training YAML key. The cache index lists
+the content-addressed `episodes/<hash>/` entries. Readers resolve entries by
+episode and encoder identity and reuse them across subsets and experiments.
 Each entry contains `entry.json` and a memory-mapped `features.npy` of float32
 `[unique endpoints, cameras, backbone feature dimension]` (normally 384).
 Only frozen CLS features are cached; projections, proprio encoding and fusion
@@ -198,7 +247,7 @@ no mixed-precision storage or training is introduced.
 Rerun the builder after adding episodes: unchanged episode entries are validated
 and reused; the dataset index is published only after all entries finish. Failed
 builds never publish a partial index. Keep canonical input stores static while
-building/training. Do not run concurrent builders into the same destination.
+building/training. Use a separate output for a different encoder identity.
 Local backbone identifiers include their configured path; moving model assets or
 changing the vision implementation can conservatively require a rebuild.
 Delete a corrupt cache directory and rebuild it; it contains no canonical data.
@@ -207,6 +256,5 @@ Cached startup still hashes compressed RGB bytes to detect stale data, but does
 not decompress pixels. The model loads its frozen backbone once to verify weight
 identity and preserve existing self-contained checkpoints/runtime inference;
 training updates and checkpoint reference embeddings use cached features without
-DINO forwards. Thus backbone parameter memory remains allocated. Without
-`--feature-cache` (or the equivalent `feature_cache` training config key), behavior
-is unchanged. CPU validation can use `--device cpu --batch-size 1` for the builder.
+DINO forwards. Thus backbone parameter memory remains allocated. When no shared or explicit
+cache exists, training uses the existing online RGB path. CPU validation can use `--device cpu --batch-size 1` for the builder.

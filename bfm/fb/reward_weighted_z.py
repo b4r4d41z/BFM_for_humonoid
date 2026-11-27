@@ -135,7 +135,7 @@ def annotation_rewards(saved, sources):
 
 
 def build(runtime, references, output, *, beta=1., component=None, annotations=None,
-          hand='either', scale_m=.1, batch_size=8, template=False):
+          hand='either', scale_m=.1, batch_size=8, template=False, split='train', feature_cache=None):
     import json
     inference = RewardWeightedZ(beta)
     if not template and (component is None) == (annotations is None):
@@ -143,7 +143,7 @@ def build(runtime, references, output, *, beta=1., component=None, annotations=N
     output = Path(output)
     if output.exists():raise FileExistsError(output)
     # Authoritative B(s), observation selection, success filter and endpoint semantics.
-    episodes = sorted((e for e in episode_embeddings(runtime,references,batch_size) if e['success'] is True), key=lambda e:e['episode_id'])
+    episodes = sorted((e for e in episode_embeddings(runtime, references, batch_size, split, feature_cache) if e['success'] is True), key=lambda e:e['episode_id'])
     if not episodes:raise ValueError('No successful reference trajectories')
     rows = [reference_rows(e) for e in episodes];sources = [s for s,_ in rows]
     if template:

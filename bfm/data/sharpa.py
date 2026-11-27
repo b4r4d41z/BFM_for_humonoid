@@ -219,31 +219,33 @@ class SharpaDataset:
             raise ValueError("Unknown observation_profile or outcome selection")
         self.observation_profile = observation_profile
         self.image_rows, self.roots, self.episode_fingerprints = [], [], []
-        path = Path(manifest)
+        from .splits import SUBSETS, episode_catalog, manifest_path, read_split
+
+        if split not in (*SUBSETS, 'all'):
+            raise ValueError(f'Unknown dataset subset: {split}')
+        path = manifest_path(manifest).resolve()
+        self.manifest_path = path
         self.manifest = json.loads(path.read_text())
-        if self.manifest.get("schema_version") not in (VERSION,"4.0.0","4.1.0") or not self.manifest.get("dataset_id"):
-            raise ValueError("Requires an explicit supported Sharpa manifest")
+        catalog = episode_catalog(path, self.manifest)
+        self.split_document = read_split(path, catalog) if split != 'all' else None
+        selected = (set(self.split_document['splits'][split]) if self.split_document is not None
+                    else {identity for identity, (_, subset) in catalog.items()
+                          if split == 'all' or subset == split})
         from bfm.contracts.sharpa import contract_for
         version=self.manifest['schema_version']
         self.contract, self.ids, self.episodes = contract_for(version), [], []
         self.schema_version, self.state_fields = version, list(FIELDS)
         digest = hashlib.sha256(json.dumps(self.manifest, sort_keys=True).encode())
-        seen_ids, seen_paths = set(), set()
-        for entry in self.manifest["episodes"]:
-            p = (path.parent / entry["path"]).resolve()
-            root = zarr.open_group(str(p), mode="r")
-            if root.attrs['schema_version']!=version:raise ValueError('Mixed/relabeled Sharpa schemas')
-            identity = root.attrs["source_episode_id"]
-            if identity in seen_ids or p in seen_paths or entry["split"] not in ("train", "validation", "test"):
-                raise ValueError("Duplicate source episode/path or invalid split; never split a recording's frames")
-            seen_ids.add(identity); seen_paths.add(p)
+        if self.split_document is not None:
+            digest.update(json.dumps(sorted(selected)).encode())
+        for identity, (root, _) in catalog.items():
             if version=='4.1.0':
                 from bfm.contracts.sharpa import decoupled_control
                 control=decoupled_control(root.attrs['source_metadata'])
                 if control!=root.attrs['control']:raise ValueError('Decoupled configuration mismatch')
                 if hasattr(self,'control_metadata') and self.control_metadata!=control:raise ValueError('Mixed decoupled controller/physics configurations')
                 self.control_metadata=control
-            if entry["split"] != split:
+            if identity not in selected:
                 continue
             if outcome != 'all' and root.attrs.get('success') is not (outcome == 'successful'):
                 continue

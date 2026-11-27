@@ -12,7 +12,9 @@ import zarr
 from tqdm import tqdm
 
 from bfm.contracts.vision import CAMERAS, proprioception
+from bfm.data.feature_cache import FeatureCache, find_cache
 from bfm.data.sharpa import SharpaDataset, validate
+from bfm.data.splits import SHARPA_SCHEMAS, manifest_path
 
 
 def retained_endpoints(root):
@@ -24,67 +26,51 @@ def retained_endpoints(root):
     return [(time, *endpoints[time]) for time in sorted(endpoints)]
 
 
-def episode_embeddings(runtime, source, batch_size=8):
+def episode_embeddings(runtime, source, batch_size=8, split='train', feature_cache=None):
     if batch_size < 1:
         raise ValueError('Positive embedding batch size required')
+    if split not in ('train', 'validation'):
+        raise ValueError('Task references use train or validation episodes')
 
     source = Path(source).resolve()
-
-    if source.is_file():
-        manifest = json.loads(source.read_text())
-        if (
-            manifest.get('schema_version') not in ('3.0.0','4.0.0','4.1.0')
-            or not manifest.get('dataset_id')
-            or any(
-                e['split'] not in ('train', 'validation', 'test')
-                for e in manifest['episodes']
-            )
-        ):
+    single = source.is_dir() and source.suffix == '.zarr'
+    manifest = manifest_path(source.parent if single else source)
+    cache_path = find_cache(manifest, feature_cache)
+    if manifest.is_file():
+        spec = json.loads(manifest.read_text())
+        if spec.get('schema_version') not in SHARPA_SCHEMAS or not spec.get('dataset_id'):
             raise ValueError('Unsupported reference manifest schema/split')
-
-        paths = [
-            (source.parent / e['path']).resolve()
-            for e in manifest['episodes']
-        ]
+        data = SharpaDataset(manifest, split=split, observation_profile='vision_proprio_v1')
     else:
-        paths = (
-            [source]
-            if source.suffix == '.zarr'
-            else sorted(source.glob('*.zarr'))
-        )
-
-    if not paths:
-        raise ValueError('No reference Zarr episodes')
-
-    # Use the real dataset adapter to validate all reference sources and names.
-    with tempfile.TemporaryDirectory() as tmp:
-        manifest = Path(tmp) / 'references.json'
-        manifest.write_text(
-            json.dumps(
-                {
-                    'schema_version': zarr.open_group(str(paths[0]), mode='r').attrs['schema_version'],
-                    'dataset_id': 'task-references',
-                    'episodes': [
-                        {'path': str(p), 'split': 'train'}
-                        for p in paths
-                    ],
-                }
-            )
-        )
-        data = SharpaDataset(
-            manifest,
-            observation_profile='vision_proprio_v1',
-        )
+        if split != 'train':
+            raise ValueError('Validation references require a dataset manifest')
+        paths = [source] if single else sorted(source.glob('*.zarr'))
+        if not paths:
+            raise ValueError('No reference Zarr episodes')
+        with tempfile.TemporaryDirectory() as tmp:
+            temporary = Path(tmp) / 'references.json'
+            temporary.write_text(json.dumps({
+                'schema_version': zarr.open_group(str(paths[0]), mode='r').attrs['schema_version'],
+                'dataset_id': 'task-references',
+                'episodes': [{'path': str(p), 'split': 'train'} for p in paths],
+            }))
+            data = SharpaDataset(temporary, observation_profile='vision_proprio_v1')
 
     runtime_schema=runtime.payload.get('schema_version')
     if '4.1.0' in (data.schema_version,runtime_schema) and data.schema_version!=runtime_schema:
         raise ValueError('Reference dataset/checkpoint architecture mismatch')
     if data.schema_version=='4.1.0' and data.control_metadata!=runtime.payload.get('control'):
         raise ValueError('Reference dataset/checkpoint controller configuration mismatch')
+    selected_roots = [(index, root) for index, root in enumerate(data.roots)
+                      if not single or Path(root.store.path).resolve() == source]
+    if not selected_roots:
+        raise ValueError(f'{source} is not in the {split} reference subset')
+    cache = FeatureCache(cache_path, data, runtime.model.observation_encoder) if cache_path else None
     episodes = []
 
-    for episode_idx, root in enumerate(data.roots, 1):
-        validate(root)
+    for episode_idx, (index, root) in enumerate(selected_roots, 1):
+        if cache is None:
+            validate(root)
 
         # Full retained trajectory, including final next_obs; shared endpoints
         # appear once. Segments are averaged together within the source episode.
@@ -93,7 +79,7 @@ def episode_embeddings(runtime, source, batch_size=8):
 
         for start in tqdm(
             range(0, len(points), batch_size),
-            desc=f'Episode {episode_idx}/{len(data.roots)}',
+            desc=f'Episode {episode_idx}/{len(selected_roots)}',
             unit='batch',
         ):
             selected = points[start:start + batch_size]
@@ -111,17 +97,11 @@ def episode_embeddings(runtime, source, batch_size=8):
                 )
             }
 
-            obs.update(
-                {
-                    c: np.stack(
-                        [
-                            root[f'{p}/images/{c}'][r]
-                            for p, r in selected
-                        ]
-                    )
-                    for c in CAMERAS
-                }
-            )
+            if cache is not None:
+                obs.update(cache.episode_observations(index, selected))
+            else:
+                obs.update({c: np.stack([root[f'{p}/images/{c}'][r] for p, r in selected])
+                            for c in CAMERAS})
 
             with torch.no_grad():
                 chunks.append(

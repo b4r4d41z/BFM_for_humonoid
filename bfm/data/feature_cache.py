@@ -10,6 +10,22 @@ import torch
 
 from bfm.fb import observation
 from .sharpa import validate
+from .splits import manifest_path
+
+# Keep the published v1 extraction identity across index-only changes. Update
+# this identity if endpoint selection, numeric extraction, or storage changes.
+EXTRACTION_ID = 'a9857f428cff64cbee78832736b7a6fecbc57c40e65b48f31a28dbac33e1adc2'
+
+
+def default_cache(source):
+    return manifest_path(source).resolve().parent / 'feature_cache'
+
+
+def find_cache(source, explicit=None):
+    if explicit:
+        return Path(explicit)
+    directory = default_cache(source)
+    return directory if (directory / 'index.json').is_file() else None
 
 
 def digest(value):
@@ -30,7 +46,7 @@ def feature_identity(encoder):
         identity.pop(key)
     return {'version': 1, 'vision': identity, 'dtype': 'float32', 'selection': 'last_hidden_state_cls',
             'implementation_sha256': file_digest(observation.__file__),
-            'cache_implementation_sha256': file_digest(__file__),
+            'cache_implementation_sha256': EXTRACTION_ID,
             'matmul_precision': torch.get_float32_matmul_precision(),
             'cuda_matmul_tf32': torch.backends.cuda.matmul.allow_tf32,
             'cudnn_tf32': torch.backends.cudnn.allow_tf32}
@@ -125,14 +141,16 @@ def build_cache(dataset, encoder, destination, *, batch_size=16):
                     'sha256': file_digest(staged/'features.npy')}, sort_keys=True)+'\n')
                 open_entry(staged, spec)
                 # Never overwrite a completed entry, including a concurrent build.
-                if directory.exists():
-                    open_entry(directory, spec)
-                else:
+                try:
                     os.rename(staged, directory)
+                except OSError:
+                    if not directory.is_dir():
+                        raise
+                    open_entry(directory, spec)
             state = 'built'
         entries.append(key)
         print(f'{state} {index+1}/{len(dataset.roots)} {dataset.ids[index]}', flush=True)
-    metadata = {'version': 1, 'dataset_fingerprint': dataset.fingerprint,
+    metadata = {'version': 2, 'dataset_id': dataset.manifest['dataset_id'],
                 'feature_identity': feature_identity(encoder), 'entries': entries}
     with tempfile.NamedTemporaryFile(mode='w', dir=destination, prefix='.index-', delete=False) as stream:
         temporary = Path(stream.name)
@@ -150,20 +168,35 @@ class FeatureCache:
         check_encoder(encoder)
         directory = Path(directory)
         metadata = json.loads((directory/'index.json').read_text())
-        expected = {'version': 1, 'dataset_fingerprint': dataset.fingerprint,
-                    'feature_identity': feature_identity(encoder),
-                    'entries': [digest(specification(dataset, encoder, i)) for i in range(len(dataset.roots))]}
-        if metadata != expected:
-            raise ValueError('Incompatible feature cache dataset/vision identity; rebuild the cache')
+        specs = [specification(dataset, encoder, i) for i in range(len(dataset.roots))]
+        keys = [digest(spec) for spec in specs]
+        version = metadata.get('version')
+        if version == 1:
+            # Old indexes were tied to a particular manifest selection. A new
+            # split can still use any exact episode keys that index published.
+            matches_dataset = (metadata.get('dataset_fingerprint') == dataset.fingerprint
+                               or dataset.split_document is not None)
+        else:
+            matches_dataset = version == 2 and metadata.get('dataset_id') == dataset.manifest['dataset_id']
+        published = metadata.get('entries', [])
+        if (not matches_dataset or metadata.get('feature_identity') != feature_identity(encoder)
+                or not set(keys).issubset(published)):
+            raise ValueError('Incompatible feature cache dataset/vision identity or missing episodes; rebuild the cache')
         self.cameras = tuple(encoder.cfg.cameras)
         self.image_rows = dataset.image_rows
-        self.features, self.maps = [], []
-        for i, key in enumerate(expected['entries']):
-            self.features.append(open_entry(directory/'episodes'/key, specification(dataset, encoder, i)))
-            self.maps.append(endpoints(dataset.roots[i])[1])
+        self.features = [open_entry(directory/'episodes'/key, spec) for key, spec in zip(keys, specs)]
+        self.maps = [endpoints(root)[1] for root in dataset.roots]
+
+    def _observations(self, rows):
+        values = torch.from_numpy(np.stack([
+            self.features[episode][self.maps[episode][prefix][row]]
+            for episode, prefix, row in rows
+        ]))
+        return {f'features/{camera}': values[:, i] for i, camera in enumerate(self.cameras)}
 
     def observations(self, indices, prefix):
-        rows = [self.features[episode][self.maps[episode][prefix][row]]
-                for episode, row in (self.image_rows[i] for i in indices)]
-        values = torch.from_numpy(np.stack(rows))
-        return {f'features/{camera}': values[:, i] for i, camera in enumerate(self.cameras)}
+        return self._observations((episode, prefix, row) for episode, row in
+                                  (self.image_rows[i] for i in indices))
+
+    def episode_observations(self, episode, points):
+        return self._observations((episode, prefix, row) for prefix, row in points)

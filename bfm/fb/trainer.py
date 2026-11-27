@@ -108,9 +108,13 @@ def train(config, *, resume=None):
     if schema=='sharpa_decoupled_v4' and cfg.get('allow_sampled_control_approximation') is not True:
         raise ValueError('Decoupled snapshots require explicit allow_sampled_control_approximation=true; history is not an exact held action')
     if visual:
+        from bfm.data.feature_cache import find_cache
         from bfm.data.visual_replay import VisualReplayBuffer
         from .observation import VisionConfig
 
+        cache_path = find_cache(data.manifest_path, cfg.get("feature_cache"))
+        if cache_path is not None:
+            cfg["feature_cache"] = str(cache_path.resolve())
         vision = asdict(VisionConfig(**cfg.get("vision", {})))
         replay = VisualReplayBuffer(
             data,
