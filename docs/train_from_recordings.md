@@ -6,7 +6,11 @@ From the repository root, with `requirements-vision.txt` installed and the local
 ```bash
 python tools/prepare_dataset.py --input /path/to/raw_recordings \
   --dataset-name orange_left --split-count 100 10 10 --split-seed 42 --device cuda:0
-python tools/train_from_zarr.py data/zarr_decoupled_v4/orange_left --device cuda:0
+python tools/train_from_zarr.py data/zarr_decoupled_v4/orange_left \
+  --device cuda:0 --steps 300000 --batch-size 64 --reference-count 1024 \
+  --validation-interval 10000
+python tools/analyze_experiment.py --run-dir runs/fb/zarr/<experiment_id> \
+  --checkpoint best --device cuda:0
 ```
 
 Preparation converts the recordings, assigns whole episodes, and then builds one
@@ -20,15 +24,19 @@ stay at the input path.
 Conversion accepts a raw episode directory or a directory containing episodes
 with `episode.json`. It reads authoritative `recording_code.commit_sha`, calls the
 strict converter, validates each store, and writes the existing Sharpa manifest.
-The unified command stops at the first failed stage and identifies that stage.
-If conversion reports failed recordings, the successful stores and conversion
-report remain available for review and for standalone splitting and caching.
+Preparation attempts every recording unless a fatal error interrupts the batch.
+Recording-local failures are listed with their reasons in `conversion_report.json`.
+Preparation continues with the validated stores. Incompatible contracts, stale
+or corrupt destinations, and batches with no usable episodes halt preparation.
+`preparation_summary.json` records the conversion counts, exclusions, subset
+episode/transition counts, split seed and dataset paths.
 
 ```text
 data/zarr_decoupled_v4/orange_left/
   episode-<sha256 of source episode ID>.zarr/
   manifest.json
   conversion_report.json
+  preparation_summary.json
   split.json
   feature_cache/
 ```
@@ -76,8 +84,8 @@ Failed recordings never contribute a new store or manifest entry. The destinatio
 status, total/excluded Actions, exclusion reasons and IDs, transitions, segments,
 and exception type/message. Counts unavailable before decoding are JSON null.
 A final summary repeats failed inputs and totals only successful/reused inputs.
-The CLI exits 1 if any input failed; the Python `prepare()` API returns the manifest
-when a dataset is available. If no valid stores remain, all inputs are still
+The standalone conversion CLI exits 1 if any input failed. The unified preparation
+CLI and Python `prepare()` API continue when a validated dataset is available. If no valid stores remain, all inputs are still
 processed and reported, then `NoSuccessfulRecordings` is raised without publishing
 an empty training manifest.
 
@@ -119,6 +127,67 @@ python tools/train_from_zarr.py data/zarr_decoupled_v4/orange_left \
 `--config` optionally selects an existing training YAML. Count/device overrides are
 optional diagnostics; normal use needs no output path, manifest, SHA or age flags.
 
+
+## Training, validation and experiment analysis
+
+Validation is opt-in for visual Sharpa training. `--validation` enables it at the
+default interval of 10,000 steps. `--validation-interval N` enables it and sets the
+interval. `--validation-batch-size N` controls the action and fixed FB diagnostic
+batches. The final training step is also evaluated. Equivalent YAML:
+
+```yaml
+validation:
+  enabled: true
+  interval: 10000
+  batch_size: 64
+  selection_metric: normalized_action_mse
+  save_best: true
+```
+
+The current backward map recomputes EpisodeBalancedZ using the successful Train
+episodes available to that run. Normalized action MSE, MAE and contract-group MAE
+are transition-weighted over all Validation episodes, with per-episode values
+included in `validation_metrics.jsonl`. The FB diagnostic uses fixed validation
+rows and a fixed seed for spherical latents and bootstrap policy noise. It uses
+the current online and target networks with the training loss implementation.
+A one-transition Validation set repeats its only row for the two-row FB estimator.
+Validation restores the model mode and RNG and leaves optimizer and replay state
+untouched. Validation requires a nonempty Validation subset and successful Train
+references. Use the prepared cache to reuse frozen features across checkpoints.
+
+Action agreement is a proxy for policy quality. Task success and simulator
+performance require separate evaluation. FB loss describes the fitted objective.
+View live training and validation metrics with:
+
+```bash
+tensorboard --logdir runs/fb/zarr --host 0.0.0.0 --port 6006
+```
+
+The run records its resolved config in `config.json` and dataset/cache
+identities in `dataset_info.json`. `last.pt` follows the existing checkpoint
+schedule. With `save_best` enabled, `best.pt` advances only when Validation MSE
+strictly improves. The score, step and validation interval are recorded in
+`checkpoint_selection.json` and the checkpoints. Resume with:
+
+```bash
+python tools/train_from_zarr.py "$DATASET" --resume "$RUN/last.pt" --steps 310000
+```
+
+Post-training analysis defaults to `--checkpoint best`. Select `--checkpoint last`
+explicitly to analyze that checkpoint. `--dataset` and `--feature-cache` support
+relocated inputs and verify their recorded identities. The analysis reuses
+successful Train embeddings for task inference, episode and cluster analysis,
+PCA, policy-time spectral analysis, and reward weighting. Set `--clusters N`
+and optionally `--reward approach` or `--annotations rewards.json`. The default
+`goal_proximity` is a positional proxy for reward-weighted analysis. The analysis
+then evaluates the selected model and Train-derived global task on Test.
+
+Each result is written under `$RUN/analysis/best/` or `$RUN/analysis/last/`.
+`analysis_report.json` lists completed, skipped and failed stages and their
+artifacts. This includes standalone SVG training curves with a best-step marker
+when available. `--overwrite` archives the previous analysis directory before
+rerunning. Checkpoint files and selection history are read-only to analysis.
+Use Validation to choose the checkpoint before running the final Test evaluation.
 
 ## Post-training task inference and external simulator runtime
 
@@ -179,8 +248,8 @@ python tools/evaluate_from_zarr.py data/zarr_decoupled_v4/orange_left \
   --output runs/.../offline_test.json
 ```
 
-The command evaluates a fixed checkpoint and bound task Z on held-out test
-observations and reports per-episode and aggregate normalized action MSE against
+Use `--split validation` to evaluate Validation explicitly. The default Test command
+evaluates a fixed checkpoint and bound task Z on held-out observations and reports per-episode and aggregate normalized action MSE, MAE and group MAE against
 the recorded actions. It verifies that the test IDs do not appear in checkpoint
 training IDs or recorded task references. It reuses the shared cache and the
 checkpoint's frozen normalization. The report measures action agreement on logged

@@ -61,7 +61,7 @@ def load_cluster_tasks(directory, artifact, saved):
     return np.stack(vectors), membership
 
 
-def build_clusters(runtime, references, artifact, output, count=3, batch_size=8, *, split='train', feature_cache=None):
+def build_clusters(runtime, references, artifact, output, count=3, batch_size=8, *, split='train', feature_cache=None, embeddings=None):
     saved = torch.load(artifact, map_location='cpu', weights_only=True)
     z, global_z = validate_artifact(saved, runtime.checkpoint_sha256)
     if saved['latent_dim'] != runtime.model.cfg.latent_dim:
@@ -73,7 +73,9 @@ def build_clusters(runtime, references, artifact, output, count=3, batch_size=8,
     output = Path(output)
     if output.exists():
         raise ValueError('Output directory must be new')
-    episodes = {e['episode_id']: e for e in episode_embeddings(runtime, references, batch_size, split, feature_cache)
+    if embeddings is None:
+        embeddings = episode_embeddings(runtime, references, batch_size, split, feature_cache)
+    episodes = {e['episode_id']: e for e in embeddings
                 if e['success'] is True}
     if set(episodes) != {e['episode_id'] for e in sources}:
         raise ValueError('Successful reference episode IDs differ from analysis')

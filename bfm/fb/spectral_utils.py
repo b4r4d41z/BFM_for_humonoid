@@ -93,13 +93,26 @@ def heatmap(path, matrix, ids, title):
     svg(path, body)
 
 
-def lines(path, x, series, title):
+def lines(path, x, series, title, *, marker=None, legend=False):
     x = np.asarray(x); all_y = np.asarray([y for _, y in series]); lo, hi = all_y.min(), all_y.max()
-    xp = 50+(x-x.min())/max(float(np.ptp(x)), 1e-15)*850
+    lo_x, hi_x = x.min(), x.max()
+    if marker is not None:
+        lo_x, hi_x = min(lo_x, marker), max(hi_x, marker)
+    span = max(float(hi_x - lo_x), 1e-15)
+    xp = 50 + (x - lo_x) / span * 850
     body = f'<text x="20" y="25">{html.escape(title)}</text>'
+    if marker is not None:
+        px = 50 + (marker - lo_x) / span * 850
+        body += (f'<path d="M{px},55 V700" stroke="#666" stroke-dasharray="5 4"/>'
+                 f'<text x="20" y="50">Best checkpoint step {marker}</text>')
     for i, (name, y) in enumerate(series):
         yp = 700-(np.asarray(y)-lo)/max(float(hi-lo), 1e-15)*630
         points = ' '.join(f'{a},{b}' for a, b in zip(xp, yp))
-        body += f'<polyline points="{points}" fill="none" stroke="hsl({i*137.5%360},65%,40%)"><title>{html.escape(name)}</title></polyline>'
-    body += f'<text x="30" y="740">x: {x.min():.4g} to {x.max():.4g}; y: {lo:.4g} to {hi:.4g}; hover identifies curves</text>'
+        color = f'hsl({i*137.5%360},65%,40%)'
+        body += f'<polyline points="{points}" fill="none" stroke="{color}"><title>{html.escape(name)}</title></polyline>'
+        if len(x) == 1:
+            body += f'<circle cx="{xp[0]}" cy="{yp[0]}" r="3" fill="{color}"><title>{html.escape(name)}</title></circle>'
+        if legend:
+            body += f'<text x="{45 + (i % 3) * 305}" y="{75 + (i // 3) * 17}" fill="{color}" font-size="12">{html.escape(name)}</text>'
+    body += f'<text x="30" y="740">x: {lo_x:.4g} to {hi_x:.4g}; y: {lo:.4g} to {hi:.4g}; hover identifies curves</text>'
     svg(path, body)

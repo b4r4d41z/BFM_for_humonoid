@@ -7,6 +7,7 @@ import torch
 import zarr
 from test_sharpa import source, make
 from bfm.data.mcap import TOPICS
+from bfm.contracts.sharpa import SLICES
 from bfm.data.sharpa import write, SharpaDataset
 from bfm.data.visual_replay import VisualReplayBuffer
 from bfm.fb.agent import FBAgent, TrainConfig
@@ -15,9 +16,11 @@ from bfm.fb.checkpoint import save_checkpoint, load_payload
 from bfm.contracts.vision import CAMERAS, PROPRIO_JOINTS
 
 
-def multi_manifest(source, tmp_path):
+def multi_manifest(source, tmp_path, roles=None):
     entries=[]
-    for store_id, (split, outcome) in enumerate([('validation',False),('train',False),('train',True),('train',False)]):
+    vary_object = roles is not None
+    roles = roles or [('validation',False),('train',False),('train',True),('train',False)]
+    for store_id, (split, outcome) in enumerate(roles):
         records, metadata=copy.deepcopy(source)
         metadata['success']=outcome
         metadata['bfm']['episode']['episode_id']=f'store{store_id}'
@@ -30,13 +33,15 @@ def multi_manifest(source, tmp_path):
                     msg.velocity=[-store_id-tick*.01]*len(msg.name)
                 else:
                     camera=TOPICS[2:].index(source_topic)
-                    value=store_id*50+tick*3+camera
+                    value=(store_id*50+tick*3+camera) % 256
                     msg.data=bytes([value]*16)
         arrays, attrs=make((records,metadata))
         # Reward sidecar marker, kept continuous in both endpoints.
         for prefix, timekey in [('obs','record_ns'),('next_obs','next_record_ns')]:
             ticks=(arrays[timekey]-arrays['record_ns'][0])//100000000
             arrays[f'{prefix}/state'][:,0]=store_id+ticks*.01
+            if vary_object:
+                arrays[f'{prefix}/state'][:,SLICES['object_position'].start] += ticks*.003
         write(tmp_path/f's{store_id}.zarr',arrays,attrs)
         entries.append({'path':f's{store_id}.zarr','split':split})
     manifest=tmp_path/'manifest.json'

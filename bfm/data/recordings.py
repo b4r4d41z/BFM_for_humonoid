@@ -130,17 +130,21 @@ def prepare(directory, destination, policy, *, report=progress, expected_version
                     entry['episode_id']=identity if isinstance(identity,str) else None
                     metadata,commit,name,key=source_identity(episode,policy)
                 except (KeyError,TypeError,yaml.YAMLError) as exc:raise ValueError(f'Invalid recording metadata: {exc}') from exc
-                if expected_version is not None and metadata['bfm']['contract_version']!=expected_version:
-                    raise ValueError('Requested dataset contract differs from recorded source')
-                if expected_architecture is not None and metadata['bfm'].get('control_architecture','executor_v1')!=expected_architecture:
-                    raise ValueError('Requested control architecture differs from recorded source')
+                version = metadata['bfm'].get('contract_version')
+                architecture = metadata['bfm'].get('control_architecture', 'executor_v1')
+                if version is None:
+                    raise ValueError('Missing recording contract_version')
+                if expected_version is not None and version != expected_version:
+                    raise BatchCompatibilityError('Requested dataset contract differs from recorded source')
+                if expected_architecture is not None and architecture != expected_architecture:
+                    raise BatchCompatibilityError('Requested control architecture differs from recorded source')
                 identity=metadata['bfm']['episode']['episode_id'];entry['episode_id']=identity
                 if identity in seen:raise BatchCompatibilityError('Duplicate raw episode identity: '+identity)
                 seen.add(identity)
-                if metadata['bfm']['contract_version'] not in (3,4) or metadata['bfm'].get('control_architecture','executor_v1') not in ('executor_v1','decoupled_teleoperation_v1'):
+                if version not in (3, 4) or architecture not in ('executor_v1', 'decoupled_teleoperation_v1'):
                     raise ValueError('Unsupported recording contract')
-                source_schema=('3.0.0' if metadata['bfm']['contract_version']==3 else
-                               '4.1.0' if metadata['bfm'].get('control_architecture')=='decoupled_teleoperation_v1' else '4.0.0')
+                source_schema=('3.0.0' if version == 3 else
+                               '4.1.0' if architecture == 'decoupled_teleoperation_v1' else '4.0.0')
                 if schema is not None and source_schema!=schema:raise BatchCompatibilityError('Mixed destination dataset contracts')
                 output=destination/name
                 if output.exists():

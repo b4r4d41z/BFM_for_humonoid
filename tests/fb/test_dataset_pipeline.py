@@ -68,6 +68,9 @@ def test_ratio_count_and_assignment_validation(source, tmp_path):
     manifest.write_text(json.dumps(spec))
     with pytest.raises(ValueError, match='Stale or invalid'):
         SharpaDataset(manifest)
+    with pytest.raises(ValueError, match='summing to 3 episodes'):
+        generate_split(manifest, count=(2, 1, 1))
+
 
 
 def test_shared_cache_and_held_out_consumers(source, tmp_path, monkeypatch):
@@ -192,18 +195,42 @@ def test_prepare_cli_success_reuse_and_failed_stage(source, tmp_path, monkeypatc
     prepare_dataset.main()
     assert 'REUSED' in capsys.readouterr().out
 
-    bad_output = tmp_path/'failed'
+    bad_output = tmp_path/'partial'
     raw(inputs, source, 'bad')
     (inputs/'bad/episode.json').write_text('{}')
     arguments[4] = str(bad_output)
+    prepare_dataset.main()
+    assert 'Continuing with validated episodes' in capsys.readouterr().err
+    summary = json.loads((bad_output/'preparation_summary.json').read_text())
+    assert summary['conversion']['excluded'] == 1
+    assert summary['conversion']['failures'][0]['failure']['message']
+    assert summary['conversion']['discovered'] == 4
+    assert summary['conversion']['converted'] == 3
+    assert summary['conversion']['total_valid_transitions'] == 27
+    assert sum(row['transition_count'] for row in summary['subsets'].values()) == 27
+    assert json.loads((bad_output/'split.json').read_text())['total_episodes'] == 3
+    original = (bad_output/'split.json').read_bytes()
+    entries = {p: p.stat().st_mtime_ns for p in (bad_output/'feature_cache').rglob('features.npy')}
+    prepare_dataset.main()
+    assert (bad_output/'split.json').read_bytes() == original
+    assert {p: p.stat().st_mtime_ns for p in entries} == entries
+
+    arguments[2] = str(inputs/'bad')
+    arguments[4] = str(tmp_path/'all_failed')
     with pytest.raises(SystemExit) as exc:
         prepare_dataset.main()
     assert exc.value.code == 1
-    assert 'MCAP-to-Zarr conversion failed' in capsys.readouterr().err
-    assert not (bad_output/'split.json').exists()
-    assert not (bad_output/'feature_cache').exists()
-    generate_split(bad_output, count=(1, 1, 1))
-    assert json.loads((bad_output/'split.json').read_text())['total_episodes'] == 3
+    assert 'No successfully converted recordings' in capsys.readouterr().err
+    assert not (Path(arguments[4])/'split.json').exists()
+
+    arguments[2] = str(inputs)
+    arguments[4] = str(tmp_path/'fatal')
+    arguments[6] = 'decoupled-v4'
+    with pytest.raises(SystemExit) as exc:
+        prepare_dataset.main()
+    assert exc.value.code == 1
+    assert 'Requested dataset contract differs' in capsys.readouterr().err
+    assert not (Path(arguments[4])/'feature_cache').exists()
 
 
 def test_cli_split_options_are_mutually_exclusive():

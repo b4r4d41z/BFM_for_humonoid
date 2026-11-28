@@ -93,6 +93,7 @@ def generate_split(source, *, ratio=None, count=None, seed=None, dataset_name=No
     catalog = episode_catalog(path, json.loads(path.read_text()))
     if not catalog:
         raise ValueError('No converted episodes to split')
+    requested_counts = episode_counts(len(catalog), ratio, count) if count is not None else None
     output = path.with_name('split.json')
     previous = None
     if output.is_file():
@@ -112,7 +113,7 @@ def generate_split(source, *, ratio=None, count=None, seed=None, dataset_name=No
             return output
 
     seed = 42 if seed is None else seed
-    sizes = episode_counts(len(catalog), ratio, count)
+    sizes = requested_counts if requested_counts is not None else episode_counts(len(catalog), ratio)
     shuffled = sorted(catalog)
     random.Random(seed).shuffle(shuffled)
     subsets = {}

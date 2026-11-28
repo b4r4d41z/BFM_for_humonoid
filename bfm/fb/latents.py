@@ -61,11 +61,19 @@ def episode_embeddings(runtime, source, batch_size=8, split='train', feature_cac
         raise ValueError('Reference dataset/checkpoint architecture mismatch')
     if data.schema_version=='4.1.0' and data.control_metadata!=runtime.payload.get('control'):
         raise ValueError('Reference dataset/checkpoint controller configuration mismatch')
-    selected_roots = [(index, root) for index, root in enumerate(data.roots)
-                      if not single or Path(root.store.path).resolve() == source]
-    if not selected_roots:
-        raise ValueError(f'{source} is not in the {split} reference subset')
     cache = FeatureCache(cache_path, data, runtime.model.observation_encoder) if cache_path else None
+    episodes = embed_episodes(runtime.model, data, cache, batch_size, store=source if single else None)
+    if not episodes:
+        raise ValueError(f'{source} is not in the {split} reference subset')
+    return episodes
+
+
+@torch.no_grad()
+def embed_episodes(model, dataset, cache, batch_size, *, successful_only=False, store=None, progress=True):
+    """Encode retained endpoints with the current backward map."""
+    selected_roots = [(index, root) for index, root in enumerate(dataset.roots)
+                      if (store is None or Path(root.store.path).resolve() == store)
+                      and (not successful_only or root.attrs.get('success') is True)]
     episodes = []
 
     for episode_idx, (index, root) in enumerate(selected_roots, 1):
@@ -80,7 +88,7 @@ def episode_embeddings(runtime, source, batch_size=8, split='train', feature_cac
         for start in tqdm(
             range(0, len(points), batch_size),
             desc=f'Episode {episode_idx}/{len(selected_roots)}',
-            unit='batch',
+            unit='batch', disable=not progress,
         ):
             selected = points[start:start + batch_size]
 
@@ -103,10 +111,7 @@ def episode_embeddings(runtime, source, batch_size=8, split='train', feature_cac
                 obs.update({c: np.stack([root[f'{p}/images/{c}'][r] for p, r in selected])
                             for c in CAMERAS})
 
-            with torch.no_grad():
-                chunks.append(
-                    runtime.model.backward_map(obs).cpu()
-                )
+            chunks.append(model.backward_map(obs).cpu())
 
         embeddings = torch.cat(chunks)
 

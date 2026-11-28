@@ -18,14 +18,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('zarr', type=Path)
     parser.add_argument('--feature-cache', type=Path, help='Validated persistent frozen DINO features')
-    parser.add_argument('--config', type=Path, default=ROOT/'configs/fb/vision_offline.yaml')
+    parser.add_argument('--config', type=Path, help='Defaults to the run config on resume or vision_offline.yaml')
     parser.add_argument('--device', help='Torch device, for example cpu, cuda, or cuda:0')
+    parser.add_argument('--resume', type=Path, help='Resume a checkpoint in its existing experiment directory')
+    parser.add_argument('--validation', action=argparse.BooleanOptionalAction, default=None)
+    parser.add_argument('--validation-interval', type=int, help='Enable validation at this interval')
+    parser.add_argument('--validation-batch-size', type=int)
     parser.add_argument('--steps', type=int)
     parser.add_argument('--batch-size', type=int)
     parser.add_argument('--feature-batch-size', type=int)
     parser.add_argument('--reference-count', type=int)
     args = parser.parse_args()
-    cfg = yaml.safe_load(args.config.read_text())
+    config = args.config or (args.resume.resolve().with_name('config.json') if args.resume else
+                             ROOT/'configs/fb/vision_offline.yaml')
+    cfg = yaml.safe_load(config.read_text())
     cache = args.feature_cache or cfg.get('feature_cache')
     if cfg.get('observation_profile') == 'vision_proprio_v1':
         cache = find_cache(args.zarr, cache)
@@ -33,8 +39,17 @@ def main():
         cfg['feature_cache'] = str(Path(cache).resolve())
     manifest = manifest_path(args.zarr) if cache is not None else validate_training(args.zarr)
     cfg['dataset_manifest'] = str(manifest)
-    cfg['output_dir'] = str(ROOT/'runs/fb/zarr'/uuid.uuid4().hex)
-    cfg['device'] = args.device or ('cuda' if torch.cuda.is_available() else 'cpu')
+    cfg['output_dir'] = str(args.resume.resolve().parent if args.resume else ROOT/'runs/fb/zarr'/uuid.uuid4().hex)
+    if args.validation is not None or args.validation_interval is not None or args.validation_batch_size is not None:
+        validation = cfg.setdefault('validation', {})
+        if args.validation_interval is not None:
+            validation.update(enabled=True, interval=args.validation_interval)
+        if args.validation is not None:
+            validation['enabled'] = args.validation
+        if args.validation_batch_size is not None:
+            validation['batch_size'] = args.validation_batch_size
+    cfg['device'] = (args.device or (cfg.get('device') if args.resume else None)
+                     or ('cuda' if torch.cuda.is_available() else 'cpu'))
     for argument, key in [('steps', 'training_steps'), ('batch_size', 'batch_size'), ('reference_count', 'reference_count')]:
         if getattr(args, argument) is not None:
             cfg[key] = getattr(args, argument)
@@ -44,7 +59,7 @@ def main():
     if backbone and (ROOT/backbone).is_dir():
         cfg['vision']['backbone_id'] = str((ROOT/backbone).resolve())
     print(f'Training {manifest} on {cfg["device"]}; output {cfg["output_dir"]}', flush=True)
-    print(f'Saved {train(cfg)}', flush=True)
+    print(f'Saved {train(cfg, resume=args.resume)}', flush=True)
 
 
 if __name__ == '__main__':

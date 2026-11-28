@@ -27,5 +27,7 @@ https://huggingface.co/datasets/b4r4d41z/Bimanual-humanid-tasks
 
 To convert recordings, assign episode splits, and build a shared DINOv2 cache, run
 `python tools/prepare_dataset.py --input /path/to/raw_recordings --dataset-name orange_left`.
-Train independently with `python tools/train_from_zarr.py data/zarr_decoupled_v4/orange_left`.
+Train with periodic validation using
+`python tools/train_from_zarr.py data/zarr_decoupled_v4/orange_left --validation-interval 10000`.
+Analyze the validation-selected checkpoint with `python tools/analyze_experiment.py --run-dir "$RUN"`.
 See [workflow and failure/reuse semantics](docs/train_from_recordings.md).

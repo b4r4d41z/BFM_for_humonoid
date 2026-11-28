@@ -80,7 +80,7 @@ class FBAgent:
                 "actor_action_mean": actions.detach().mean(), "actor_action_std": actions.detach().std(correction=0),
                 "actor_boundary_fraction": (actions.detach().abs() > 0.99).float().mean()}
 
-    def update(self, batch, *, policy_dt=0.1):
+    def _fb_batch(self, batch, policy_dt):
         m = self.model
         # One online encoder shared by t and t+1. Actor updates detach its output;
         # FB gradients train camera projections/proprio/fusion, never the backbone.
@@ -90,6 +90,7 @@ class FBAgent:
             s = m.observation_encoder.fusion(p, features)
             ns = m.observation_encoder.fusion(np_, next_features)
         else:
+            p = features = None
             s = m._states(batch["observation"])
             ns = m._states(batch["next_observation"])
         a = batch["action"].to(m.device, dtype=torch.float32)
@@ -114,6 +115,16 @@ class FBAgent:
         f, b = m.forward_encoded(s, a, z), m.backward(ns)
         loss, metrics = fb_loss(f, b, target_f, target_b, discount,
                                ortho_coef=self.cfg.orthonormalization_coefficient, pessimism=self.cfg.fb_pessimism)
+        return loss, metrics, (s, f, b, z, p, features)
+
+    @torch.no_grad()
+    def fb_diagnostics(self, batch, *, policy_dt):
+        loss, metrics, _ = self._fb_batch(batch, policy_dt)
+        return {key: float(value) for key, value in {**metrics, "fb_loss": loss}.items()}
+
+    def update(self, batch, *, policy_dt=0.1):
+        m = self.model
+        loss, metrics, (s, f, b, z, p, features) = self._fb_batch(batch, policy_dt)
         norm = checked_step(loss, self.fb_optimizer, self.fb_parameters, self.cfg.gradient_clip_norm)
         metrics.update({"fb_loss": loss, "gradient_norm": norm,
                         "forward_prediction_norm": f.norm(dim=-1).mean(),

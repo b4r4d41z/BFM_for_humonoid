@@ -8,6 +8,11 @@ from .runtime import checkpoint_digest
 from .spectral_utils import candidates, matrix_csv, heatmap, scatter, lines
 
 
+
+class InsufficientTemporalData(ValueError):
+    """The available trajectories cannot support the requested spectral analysis."""
+
+
 def spectrum(times, embeddings, grid):
     t, b = np.asarray(times, dtype=float), np.asarray(embeddings, dtype=float)
     if (t.ndim != 1 or b.ndim != 2 or len(t) != len(b) or len(t) < 4
@@ -26,11 +31,13 @@ def spectrum(times, embeddings, grid):
     return np.interp(grid, freq, power, left=0, right=0), float(np.mean(np.sum(b*b, axis=1)))
 
 
-def analyze_frequency(runtime, references, artifact, output, batch_size=8, bins=128, *, split='train', feature_cache=None):
+def analyze_frequency(runtime, references, artifact, output, batch_size=8, bins=128, *, split='train', feature_cache=None, embeddings=None):
     saved = torch.load(artifact, map_location='cpu', weights_only=True)
     validate_artifact(saved, runtime.checkpoint_sha256)
     if saved['latent_dim'] != runtime.model.cfg.latent_dim or bins < 8: raise ValueError('Invalid dimension/grid')
-    episodes = {e['episode_id']: e for e in episode_embeddings(runtime, references, batch_size, split, feature_cache) if e['success'] is True}
+    if embeddings is None:
+        embeddings = episode_embeddings(runtime, references, batch_size, split, feature_cache)
+    episodes = {e['episode_id']: e for e in embeddings if e['success'] is True}
     if set(episodes) != {e['episode_id'] for e in saved['episodes']}: raise ValueError('Reference episode IDs changed')
     prepared, warnings, domains = [], [], set()
     for source in sorted(saved['episodes'], key=lambda e: e['episode_id']):
@@ -58,7 +65,7 @@ def analyze_frequency(runtime, references, artifact, output, batch_size=8, bins=
         if not segments: warnings.append(f'{e["episode_id"]}: no usable segment'); continue
         prepared.append((e['episode_id'], segments))
     if len(domains) != 1: raise ValueError('Cannot compare spectra from different policy clock domains')
-    if not prepared: raise ValueError('No usable temporal episodes')
+    if not prepared: raise InsufficientTemporalData('No usable temporal episodes')
     nyquist = min(.5/np.median(np.diff(t)) for _, seg in prepared for t, _ in seg)
     grid = np.linspace(0, nyquist, bins); rows, signatures, ids, metadata = [], [], [], []
     for identity, segments in prepared:
@@ -70,7 +77,7 @@ def analyze_frequency(runtime, references, artifact, output, batch_size=8, bins=
         shape = power/power.sum(); ids.append(identity); signatures.append(shape)
         metadata.append(dict(episode_id=identity, duration_s=float(duration.sum()), samples=sum(len(t) for t, _ in segments), energy=energy))
         rows.extend(dict(episode_id=identity, frequency_hz=float(f), power=float(p), normalized_power=float(s)) for f, p, s in zip(grid, power, shape))
-    if len(signatures) < 3: raise ValueError(f'At least three nonzero-energy episodes required; exclusions: {warnings}')
+    if len(signatures) < 3: raise InsufficientTemporalData(f'At least three nonzero-energy episodes required; exclusions: {warnings}')
     signatures = np.asarray(signatures)
     distance = np.linalg.norm(np.sqrt(signatures)[:, None]-np.sqrt(signatures)[None, :], axis=2)/np.sqrt(2)
     trials, selected = candidates(distance); labels = selected['labels']

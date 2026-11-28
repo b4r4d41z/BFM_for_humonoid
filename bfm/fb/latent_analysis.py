@@ -70,9 +70,11 @@ def representatives(ids, distances):
     return list(dict.fromkeys(ids[order[i]] for i in (0,len(order)//2,len(order)-1)))
 
 
-def analyze(runtime, references, task_z, output, batch_size=8, *, split='train', feature_cache=None):
+def analyze(runtime, references, task_z, output, batch_size=8, *, split='train', feature_cache=None, embeddings=None):
     global_z = runtime.load_task(task_z, require_bound=True).cpu()
-    episodes = sorted((e for e in episode_embeddings(runtime, references, batch_size, split, feature_cache) if e['success'] is True), key=lambda e:e['episode_id'])
+    if embeddings is None:
+        embeddings = episode_embeddings(runtime, references, batch_size, split, feature_cache)
+    episodes = sorted((e for e in embeddings if e['success'] is True), key=lambda e:e['episode_id'])
     if not episodes: raise ValueError('No successful reference episodes')
     vectors = torch.cat([balanced_task(runtime.model,[e]) for e in episodes])
     sources = []

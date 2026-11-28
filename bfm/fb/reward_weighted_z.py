@@ -135,7 +135,7 @@ def annotation_rewards(saved, sources):
 
 
 def build(runtime, references, output, *, beta=1., component=None, annotations=None,
-          hand='either', scale_m=.1, batch_size=8, template=False, split='train', feature_cache=None):
+          hand='either', scale_m=.1, batch_size=8, template=False, split='train', feature_cache=None, embeddings=None):
     import json
     inference = RewardWeightedZ(beta)
     if not template and (component is None) == (annotations is None):
@@ -143,7 +143,9 @@ def build(runtime, references, output, *, beta=1., component=None, annotations=N
     output = Path(output)
     if output.exists():raise FileExistsError(output)
     # Authoritative B(s), observation selection, success filter and endpoint semantics.
-    episodes = sorted((e for e in episode_embeddings(runtime, references, batch_size, split, feature_cache) if e['success'] is True), key=lambda e:e['episode_id'])
+    if embeddings is None:
+        embeddings = episode_embeddings(runtime, references, batch_size, split, feature_cache)
+    episodes = sorted((e for e in embeddings if e['success'] is True), key=lambda e:e['episode_id'])
     if not episodes:raise ValueError('No successful reference trajectories')
     rows = [reference_rows(e) for e in episodes];sources = [s for s,_ in rows]
     if template:
@@ -174,7 +176,7 @@ def build(runtime, references, output, *, beta=1., component=None, annotations=N
 
 
 @torch.no_grad()
-def compare_tasks(runtime, baseline, weighted, clusters, output, *, timesteps=None):
+def compare_tasks(runtime, baseline, weighted, clusters, output, *, timesteps=None, replay=None):
     """Same checkpoint and same obs for all tasks; reports sensitivity, not quality."""
     output = Path(output)
     if output.exists():raise FileExistsError(output)
@@ -201,9 +203,14 @@ def compare_tasks(runtime, baseline, weighted, clusters, output, *, timesteps=No
         raise ValueError('Invalid comparison obs row indices')
     rows = [];normalizer = ActionNormalizer()
     for step in sorted(set(steps)):
-        obs = dict(proprio=proprioception(root.attrs['joint_names'],root['obs/joint_position'][step],root['obs/joint_velocity'][step]),
-                   **{c:root[f'obs/images/{c}'][step] for c in CAMERAS})
-        h = runtime.model.encode_observation(runtime.observation(obs))
+        if replay is None:
+            obs = dict(proprio=proprioception(root.attrs['joint_names'],root['obs/joint_position'][step],root['obs/joint_velocity'][step]),
+                       **{c:root[f'obs/images/{c}'][step] for c in CAMERAS})
+            obs = runtime.observation(obs)
+        else:
+            index = replay.dataset.ids.index(source['episode_id'])
+            obs = replay.observations([replay.dataset.image_rows.index((index, step))])
+        h = runtime.model.encode_observation(obs)
         actions = [runtime.model.act_encoded(h,runtime.task(t),deterministic=True)[0].cpu().numpy() for t in tasks]
         for name,a in zip(names,actions):
             if a.shape!=(26,) or not np.isfinite(a).all() or (np.abs(a)>1).any():raise ValueError('Invalid deterministic 26D action')

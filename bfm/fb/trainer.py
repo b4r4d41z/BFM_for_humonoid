@@ -3,6 +3,10 @@ from dataclasses import asdict
 import json
 from pathlib import Path
 import random
+import shutil
+import subprocess
+import uuid
+from contextlib import ExitStack
 
 import numpy as np
 import torch
@@ -13,6 +17,7 @@ from bfm.data.replay_buffer import BFMReplayBuffer
 from .agent import FBAgent, TrainConfig
 from .model import ModelConfig
 from .checkpoint import save_checkpoint, load_payload, resume_agent
+from .validation import PeriodicValidation, ValidationConfig, checkpoint_selection
 
 
 def train(config, *, resume=None):
@@ -35,6 +40,8 @@ def train(config, *, resume=None):
         "outcome",
         "feature_cache",
         "allow_sampled_control_approximation",
+        "validation",
+        "experiment_id",
     }
     if set(config) - allowed:
         raise ValueError(f"Unknown training keys: {set(config)-allowed}")
@@ -82,6 +89,10 @@ def train(config, *, resume=None):
     )  # Explicit old programmatic compatibility.
     profile = cfg.get("observation_profile", "task56")
     visual = profile == "vision_proprio_v1"
+
+    validation_cfg = ValidationConfig(**cfg.get("validation", {}))
+    if validation_cfg.enabled and not visual:
+        raise ValueError("Periodic validation requires visual Sharpa training")
 
     if profile not in ("task56", "vision_proprio_v1") or (
         visual and schema not in ("sharpa_v3","sharpa_v4","sharpa_decoupled_v4")
@@ -224,6 +235,36 @@ def train(config, *, resume=None):
         from bfm.data.feature_cache import FeatureCache
         replay.feature_cache = FeatureCache(cfg["feature_cache"], data, agent.model.observation_encoder)
 
+    dataset_info = None
+    validator = None
+    selection = payload.get("checkpoint_selection") if payload else None
+    if visual:
+        from bfm.data.dataset_info import describe_dataset, write_json
+
+        cfg["dataset_manifest"] = str(data.manifest_path)
+        dataset_info = describe_dataset(data.manifest_path, cfg.get("feature_cache"))
+        source = Path(__file__).resolve().parents[2]
+        revision = None
+        dirty = None
+        if shutil.which("git"):
+            revision = subprocess.run(["git", "rev-parse", "HEAD"], cwd=source, capture_output=True,
+                                      text=True, check=False).stdout.strip() or None
+            if revision is not None:
+                status = subprocess.run(["git", "diff", "--quiet", "HEAD"], cwd=source,
+                                        capture_output=True, check=False).returncode
+                dirty = {0: False, 1: True}.get(status)
+        dataset_info.update(dataset_fingerprint=data.fingerprint, training_episode_ids=data.ids,
+                            source_revision=revision, source_dirty=dirty)
+
+    if validation_cfg.enabled:
+        validator = PeriodicValidation(data, replay.feature_cache, data.manifest_path, cfg.get("feature_cache"),
+                                       agent.model.observation_encoder, validation_cfg)
+        selection = checkpoint_selection(output.resolve(), resume, payload, validator)
+        cfg["validation"] = asdict(validation_cfg)
+    if dataset_info is not None:
+        write_json(output / "dataset_info.json", dataset_info)
+    cfg["experiment_id"] = ((payload["run_config"].get("experiment_id") if payload else None)
+                            or cfg.get("experiment_id") or uuid.uuid4().hex)
     cfg["model"] = asdict(agent.model.cfg)
     cfg["train"] = asdict(agent.cfg)
     cfg["observation_profile"] = profile
@@ -237,7 +278,10 @@ def train(config, *, resume=None):
     )
 
     try:
-        with (output / "metrics.jsonl").open("a") as log:
+        with ExitStack() as stack:
+            log = stack.enter_context((output / "metrics.jsonl").open("a"))
+            if validator is not None:
+                val_log = stack.enter_context((output / "validation_metrics.jsonl").open("a"))
             while agent.step < cfg["training_steps"]:
                 metrics = agent.update(
                     replay.sample_transitions(
@@ -288,6 +332,25 @@ def train(config, *, resume=None):
 
                     writer.flush()
 
+                if validator is not None and (agent.step % validation_cfg.interval == 0
+                                              or agent.step == cfg["training_steps"]):
+                    record = validator.evaluate(agent)
+                    score = float(record[validation_cfg.selection_metric])
+                    improved = (selection["best_validation_score"] is None
+                                or score < selection["best_validation_score"])
+                    if improved and validation_cfg.save_best:
+                        selection.update(best_validation_score=score, best_training_step=agent.step)
+                        save_checkpoint(output / "best.pt", agent, replay, data, refs, ref_ids, cfg,
+                                        selection=selection, dataset_info=dataset_info)
+                    write_json(output / "checkpoint_selection.json", selection)
+                    val_log.write(json.dumps(record, allow_nan=False) + "\n")
+                    val_log.flush()
+                    aliases = {"normalized_action_mse": "action_mse", "normalized_action_mae": "action_mae"}
+                    for key, value in record.items():
+                        if key not in ("step", "transitions") and isinstance(value, (float, int, np.floating)):
+                            writer.add_scalar(f"validation/{aliases.get(key, key)}", float(value), agent.step)
+                    writer.flush()
+
                 if (
                     agent.step % cfg["checkpoint_interval"] == 0
                     or agent.step == cfg["training_steps"]
@@ -300,6 +363,8 @@ def train(config, *, resume=None):
                         refs,
                         ref_ids,
                         cfg,
+                        selection=selection,
+                        dataset_info=dataset_info,
                     )
     finally:
         writer.flush()

@@ -27,7 +27,8 @@ def restore_rng(state):
     np.random.set_state((n[0], np.asarray(n[1], dtype=np.uint32), *n[2:]))
 
 
-def save_checkpoint(path, agent, replay, dataset, reference_states, reference_indices, run_config):
+def save_checkpoint(path, agent, replay, dataset, reference_states, reference_indices, run_config, *,
+                    selection=None, dataset_info=None):
     payload = {
         "format": ("vanilla_fb_sharpa_decoupled_v4" if dataset.schema_version == "4.1.0" else "vanilla_fb_sharpa_v4" if dataset.schema_version == "4.0.0" else "vanilla_fb_sharpa_v3") if getattr(dataset, "schema_version", None) in ("3.0.0","4.0.0","4.1.0") else "vanilla_fb_v1",
         "schema_version": getattr(dataset, "schema_version", SCHEMA_VERSION),
@@ -47,6 +48,10 @@ def save_checkpoint(path, agent, replay, dataset, reference_states, reference_in
         payload['control_architecture']='decoupled_teleoperation_v1'
         payload['robot']='kuavo_s40_sharpa'
         payload['control']=dataset.control_metadata
+    if selection is not None:
+        payload['checkpoint_selection'] = selection
+    if dataset_info is not None:
+        payload['dataset_info'] = dataset_info
     payload['observation_profile'] = agent.model.cfg.observation_profile
     if agent.model.observation_encoder is not None:
         payload['observation_identity'] = agent.model.observation_encoder.identity()

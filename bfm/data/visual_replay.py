@@ -38,7 +38,9 @@ class VisualReplayBuffer(BFMReplayBuffer):
         return result
 
     def sample_transitions(self, batch_size):
-        indices = self.rng.integers(0, self.offsets[-1], size=batch_size)
+        return self.transitions(self.rng.integers(0, self.offsets[-1], size=batch_size))
+
+    def transitions(self, indices):
         batch = {k: v[indices].clone() for k, v in self.data.items()
                  if k not in ('observation', 'next_observation', 'evaluation_state')}
         batch.update(observation=self.observations(indices), next_observation=self.observations(indices, 'next_obs'))
