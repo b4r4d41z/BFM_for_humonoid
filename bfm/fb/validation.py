@@ -8,7 +8,9 @@ import tempfile
 import numpy as np
 import torch
 
+from .agent import TrainConfig
 from .checkpoint import load_payload, restore_rng, rng_state
+from .latent_sampler import validation_latents
 from .latents import balanced_task, embed_episodes
 from .offline_evaluation import action_metrics, check_contract, check_overlap, heldout_replay
 
@@ -46,8 +48,9 @@ class PeriodicValidation:
         check_overlap(self.replay.dataset, training.ids, self.references)
         size = int(self.replay.offsets[-1])
         # The same fixed rows and torch seed are used at every checkpoint.
-        self.indices = np.random.default_rng(42).choice(
-            size, max(2, min(config.batch_size, size)), replace=size < 2)
+        count = max(2, min(config.batch_size, size))
+        self.indices = np.random.default_rng(42).choice(size, count, replace=size < 2)
+        self.conditioned_indices = np.random.default_rng(42).integers(size, size=count)
 
     @torch.no_grad()
     def evaluate(self, agent):
@@ -61,12 +64,15 @@ class PeriodicValidation:
             z = balanced_task(model, episodes)
             result = action_metrics(model, self.replay, z, self.config.batch_size)
             torch.manual_seed(42)
-            diagnostic = agent.fb_diagnostics(self.replay.transitions(self.indices),
-                                              policy_dt=self.training.contract.policy_dt)
+            config = agent.cfg.latent_sampling
+            rows = self.indices if config.mode == 'random' else self.conditioned_indices
+            diagnostic_z = validation_latents(model, config, self.replay, rows, episodes, seed=42)
+            diagnostic = agent.fb_diagnostics(self.replay.transitions(rows),
+                                              policy_dt=self.training.contract.policy_dt, z=diagnostic_z)
             if not all(np.isfinite(value) for value in diagnostic.values()):
                 raise FloatingPointError('Nonfinite validation FB diagnostics')
             return {'step': agent.step, 'subset': 'validation', 'reference_episode_ids': self.references,
-                    'dataset_fingerprint': self.replay.dataset.fingerprint,
+                    'dataset_fingerprint': self.replay.dataset.fingerprint, 'latent_sampling_mode': config.mode,
                     **result, **diagnostic}
         finally:
             for module, mode in modes:
@@ -107,7 +113,8 @@ def checkpoint_selection(output, resume, payload, validator):
         saved = checked(candidate)
         if (saved is None or saved['best_training_step'] != candidate['step']
                 or saved['best_validation_score'] is None
-                or any(candidate[key] != payload[key] for key in ('dataset_fingerprint', 'model_config', 'train_config'))
+                or any(candidate[key] != payload[key] for key in ('dataset_fingerprint', 'model_config'))
+                or TrainConfig(**candidate['train_config']) != TrainConfig(**payload['train_config'])
                 or candidate['run_config'].get('experiment_id') != payload['run_config'].get('experiment_id')):
             raise ValueError(f'Best checkpoint is incompatible with resume: {path}')
         if chosen is None or saved['best_validation_score'] < chosen[0]:

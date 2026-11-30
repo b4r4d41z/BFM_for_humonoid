@@ -36,6 +36,9 @@ model:
   noise_clip: 0.3
 
 train:
+  latent_sampling:
+    mode: random
+    episode_refresh_interval: 1000
   discount: 0.993322
   tau: 0.005
   learning_rate_fb: 0.00001

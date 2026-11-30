@@ -7,16 +7,12 @@ from .replay_buffer import BFMReplayBuffer
 
 class VisualReplayBuffer(BFMReplayBuffer):
     def __init__(self, dataset, seed=0, cameras=CAMERAS):
-        super().__init__(dataset.episodes, seed)
-        self.dataset = dataset
+        super().__init__(dataset.episodes, seed, dataset=dataset)
         self.cameras = tuple(cameras)
         self.feature_cache = None
 
     def observations(self, indices, prefix='obs'):
-        indices = np.asarray(indices)
-        if indices.ndim != 1:
-            raise ValueError('Visual replay expects a flat batch of indices')
-        indices = np.ascontiguousarray(indices)
+        indices = self.transition_indices(indices)
         key = 'observation' if prefix == 'obs' else 'next_observation'
         result = {'proprio': self.data[key][indices].clone()}
         if self.feature_cache is not None:
@@ -37,13 +33,13 @@ class VisualReplayBuffer(BFMReplayBuffer):
             result[camera] = torch.from_numpy(np.stack(frames)[inverse])
         return result
 
-    def sample_transitions(self, batch_size):
-        return self.transitions(self.rng.integers(0, self.offsets[-1], size=batch_size))
-
-    def transitions(self, indices):
+    def transitions(self, indices, *, include_indices=False):
+        indices = self.transition_indices(indices)
         batch = {k: v[indices].clone() for k, v in self.data.items()
                  if k not in ('observation', 'next_observation', 'evaluation_state')}
         batch.update(observation=self.observations(indices), next_observation=self.observations(indices, 'next_obs'))
+        if include_indices:
+            batch['indices'] = indices
         return batch
 
     def reference_states(self, count, seed):

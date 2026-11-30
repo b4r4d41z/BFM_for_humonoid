@@ -4,7 +4,7 @@ import torch
 
 
 class BFMReplayBuffer:
-    def __init__(self, episodes, seed=0):
+    def __init__(self, episodes, seed=0, *, dataset=None):
         if not episodes:
             raise ValueError("Replay needs at least one episode")
         for e in episodes:
@@ -24,9 +24,53 @@ class BFMReplayBuffer:
         self.data = {k: torch.cat([torch.as_tensor(e[k]) for e in episodes]) for k in episodes[0]}
         self.rng = np.random.default_rng(seed)
 
-    def sample_transitions(self, batch_size):
-        idx = self.rng.integers(0, self.offsets[-1], size=batch_size)
-        return {k: v[idx].clone() for k, v in self.data.items()}
+        self.dataset = dataset
+        roots = getattr(dataset, "roots", None)
+        if roots is None:
+            self.source_offsets = self.offsets
+            self.source_ids = tuple(getattr(dataset, "ids", range(len(episodes))))
+            self.source_success = tuple(getattr(dataset, "success", (None,) * len(episodes)))
+        else:
+            self.source_offsets = np.cumsum([0] + [len(root["action"]) for root in roots])
+            self.source_ids = tuple(dataset.ids)
+            self.source_success = tuple(root.attrs.get("success") for root in roots)
+        if (len(self.source_ids) != len(self.source_offsets) - 1 or len(self.source_success) != len(self.source_ids)
+                or self.source_offsets[-1] != self.offsets[-1] or not np.isin(self.source_offsets, self.offsets).all()):
+            raise ValueError("Replay source episodes must align with complete segments")
+
+    def sample_transitions(self, batch_size, *, include_indices=False):
+        rows = self.rng.integers(0, self.offsets[-1], size=batch_size)
+        return self.transitions(rows, include_indices=include_indices)
+
+    def transitions(self, indices, *, include_indices=False):
+        indices = self.transition_indices(indices)
+        batch = {k: v[indices].clone() for k, v in self.data.items()}
+        if include_indices:
+            batch["indices"] = indices
+        return batch
+
+    def observations(self, indices, prefix="obs"):
+        key = "observation" if prefix == "obs" else "next_observation"
+        return self.data[key][self.transition_indices(indices)].clone()
+
+    def transition_indices(self, indices):
+        rows = np.asarray(indices)
+        if (rows.ndim != 1 or rows.dtype.kind not in "iu"
+                or (rows < 0).any() or (rows >= self.offsets[-1]).any()):
+            raise ValueError("Expected a flat batch of valid global transition indices")
+        return np.ascontiguousarray(rows, dtype=np.int64)
+
+    def source_indices(self, indices):
+        return np.searchsorted(self.source_offsets[1:], indices, side="right")
+
+    def episode_local_indices(self, indices):
+        return indices - self.source_offsets[self.source_indices(indices)]
+
+    def future_bounds(self, indices):
+        """Half-open next_obs row ranges. The current row's next_obs is already future."""
+        rows = self.transition_indices(indices)
+        segments = np.searchsorted(self.offsets[1:], rows, side="right")
+        return rows, self.offsets[segments + 1]
 
     def sample_states(self, batch_size):
         # Same reference distribution rho as the FB in-batch next-state columns.

@@ -130,6 +130,36 @@ def embed_episodes(model, dataset, cache, batch_size, *, successful_only=False, 
     return episodes
 
 
+def replay_episode_endpoints(replay, episode):
+    """Use existing retained endpoints, indexed into the replay's loaded observations."""
+    start, stop = replay.source_offsets[episode:episode + 2]
+    roots = getattr(replay.dataset, "roots", None)
+    if roots is None:
+        # Measured-v2 stores contain a single contiguous trajectory.
+        return (("obs", np.array([start])), ("next_obs", np.arange(start, stop)))
+    points = retained_endpoints(roots[episode])
+    return tuple((prefix, np.array([start + row for _, name, row in points if name == prefix], dtype=np.int64))
+                 for prefix in ("obs", "next_obs"))
+
+
+@torch.no_grad()
+def replay_episode_mean(model, replay, endpoints, batch_size):
+    """Reduce backward embeddings in bounded batches on the model device."""
+    total = torch.zeros(model.cfg.latent_dim, device=model.device)
+    count = 0
+    for prefix, indices in endpoints:
+        for start in range(0, len(indices), batch_size):
+            rows = indices[start:start + batch_size]
+            embeddings = model.backward_map(replay.observations(rows, prefix))
+            if embeddings.shape != (len(rows), model.cfg.latent_dim):
+                raise ValueError("Invalid episode backward embedding dimensions")
+            total += embeddings.sum(dim=0)
+            count += len(rows)
+    if not count or not torch.isfinite(total).all():
+        raise ValueError("No usable finite embeddings for the successful episode")
+    return total / count
+
+
 def balanced_task(model, episodes):
     """EpisodeBalancedZ: equal episode means, then the original projection."""
     successful = [

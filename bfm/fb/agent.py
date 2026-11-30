@@ -1,5 +1,5 @@
 import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import math
 
 import torch
@@ -7,6 +7,7 @@ from torch import nn
 
 from .model import FBModel, ModelConfig
 from .losses import actor_loss, fb_loss
+from .latent_sampler import LatentSampler, LatentSamplingConfig
 
 
 @dataclass
@@ -18,9 +19,11 @@ class TrainConfig:
     orthonormalization_coefficient: float = 1.0
     gradient_clip_norm: float = 10.0
     fb_pessimism: float = 0.0
+    latent_sampling: LatentSamplingConfig = field(default_factory=LatentSamplingConfig)
 
     def __post_init__(self):
-        if not all(math.isfinite(v) for v in vars(self).values()):
+        self.latent_sampling = LatentSamplingConfig.parse(self.latent_sampling)
+        if not all(math.isfinite(value) for key, value in vars(self).items() if key != "latent_sampling"):
             raise ValueError("Training configuration must be finite")
         if not 0 <= self.discount < 1 or not 0 <= self.tau <= 1:
             raise ValueError("discount in [0,1), tau in [0,1] required")
@@ -43,6 +46,7 @@ class FBAgent:
     def __init__(self, model_cfg: ModelConfig, train_cfg: TrainConfig, device="cpu", *, initialize_pretrained=True):
         self.model = FBModel(model_cfg, initialize_pretrained=initialize_pretrained).to(device)
         self.cfg = train_cfg
+        self.latent_sampler = LatentSampler(self.model, train_cfg.latent_sampling)
         self.target_F = copy.deepcopy(self.model.forwards).requires_grad_(False).eval()
         self.target_B = copy.deepcopy(self.model.backward).requires_grad_(False).eval()
         self.fb_parameters = list(self.model.forwards.parameters()) + list(self.model.backward.parameters())
@@ -80,7 +84,7 @@ class FBAgent:
                 "actor_action_mean": actions.detach().mean(), "actor_action_std": actions.detach().std(correction=0),
                 "actor_boundary_fraction": (actions.detach().abs() > 0.99).float().mean()}
 
-    def _fb_batch(self, batch, policy_dt):
+    def _fb_batch(self, batch, policy_dt, *, diagnostic_z=None):
         m = self.model
         # One online encoder shared by t and t+1. Actor updates detach its output;
         # FB gradients train camera projections/proprio/fusion, never the backbone.
@@ -103,8 +107,12 @@ class FBAgent:
         if not math.isfinite(policy_dt) or policy_dt <= 0 or durations.shape != (len(s),) or not torch.isfinite(durations).all() or (durations <= 0).any():
             raise ValueError("Transition durations must be positive finite [N]")
         discount = (self.cfg.discount ** (durations / policy_dt) * (~terminated)).unsqueeze(-1)
-        # Uniform spherical latents: no rewards or demonstrated actions used to infer z.
-        z = m.sample_z(len(s))
+        # Each row draws its own conditioner. Other iid replay rows still
+        # supply the FB reference columns independently of this row and z.
+        if diagnostic_z is None:
+            z, sources = self.latent_sampler.sample(len(s), indices=batch.get("indices"), step=self.step)
+        else:
+            z, sources = diagnostic_z, None
         with torch.no_grad():
             next_action = m.act_encoded(ns, z, deterministic=False)
             target_ns = (self.target_fusion(np_, next_features)
@@ -115,16 +123,18 @@ class FBAgent:
         f, b = m.forward_encoded(s, a, z), m.backward(ns)
         loss, metrics = fb_loss(f, b, target_f, target_b, discount,
                                ortho_coef=self.cfg.orthonormalization_coefficient, pessimism=self.cfg.fb_pessimism)
-        return loss, metrics, (s, f, b, z, p, features)
+        return loss, metrics, (s, f, b, z, p, features, sources)
 
     @torch.no_grad()
-    def fb_diagnostics(self, batch, *, policy_dt):
-        loss, metrics, _ = self._fb_batch(batch, policy_dt)
+    def fb_diagnostics(self, batch, *, policy_dt, z=None):
+        if z is None and self.cfg.latent_sampling.mode != "random":
+            raise ValueError("Demonstration-conditioned diagnostics require isolated validation latents")
+        loss, metrics, _ = self._fb_batch(batch, policy_dt, diagnostic_z=z)
         return {key: float(value) for key, value in {**metrics, "fb_loss": loss}.items()}
 
-    def update(self, batch, *, policy_dt=0.1):
+    def update(self, batch, *, policy_dt=0.1, latent_metrics=False):
         m = self.model
-        loss, metrics, (s, f, b, z, p, features) = self._fb_batch(batch, policy_dt)
+        loss, metrics, (s, f, b, z, p, features, sources) = self._fb_batch(batch, policy_dt)
         norm = checked_step(loss, self.fb_optimizer, self.fb_parameters, self.cfg.gradient_clip_norm)
         metrics.update({"fb_loss": loss, "gradient_norm": norm,
                         "forward_prediction_norm": f.norm(dim=-1).mean(),
@@ -135,6 +145,8 @@ class FBAgent:
             actor_s = m.observation_encoder.fusion(p, features) if self.target_fusion is not None else s
         metrics.update(self.update_actor(actor_s.detach(), z, encoded=True))
         self.soft_update()
+        if latent_metrics:
+            metrics.update(self.latent_sampler.metrics(z, sources))
         self.step += 1
         result = {k: float(v.detach()) for k, v in metrics.items()}
         if not all(math.isfinite(v) for v in result.values()):

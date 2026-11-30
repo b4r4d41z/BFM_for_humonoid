@@ -17,7 +17,7 @@ class BFMDataset:
         self.manifest = json.loads(path.read_text())
         if self.manifest.get("schema_version") != SCHEMA_VERSION or not self.manifest.get("dataset_id"):
             raise ValueError("Manifest requires schema_version=2.0.0 and dataset_id")
-        self.episodes, self.ids = [], []
+        self.episodes, self.ids, self.success = [], [], []
         self.contract = None
         digest = hashlib.sha256()
         digest.update(json.dumps(self.manifest, sort_keys=True).encode())
@@ -39,6 +39,7 @@ class BFMDataset:
                 raise ValueError("All episodes must share the same robot/action/timing contract")
             self.contract = c
             self.ids.append(meta["episode_id"])
+            self.success.append(meta.get("success"))
             digest.update(json.dumps(meta, sort_keys=True).encode())
             for k, a in sorted(arrays.items()):
                 digest.update(k.encode()); digest.update(str(a.dtype).encode()); digest.update(a.tobytes())

@@ -9,6 +9,7 @@ import torch
 
 from bfm.contracts.kuavo import KuavoContract, STATE_DIM, STATE_FIELDS
 from bfm.data.schema import SCHEMA_VERSION
+from .agent import TrainConfig
 from .model import FBModel, ModelConfig
 
 
@@ -41,6 +42,9 @@ def save_checkpoint(path, agent, replay, dataset, reference_states, reference_in
         "dataset_manifest": dataset.manifest, "run_config": run_config,
         "reference_states": reference_states.cpu(), "reference_indices": reference_indices,
     }
+    sampler_state = agent.latent_sampler.state_dict()
+    if sampler_state is not None:
+        payload["latent_sampler"] = sampler_state
     if getattr(dataset,'schema_version',None)=='4.0.0':
         payload['execution']=dataset.roots[0].attrs['execution']
         if any(r.attrs['execution']!=payload['execution'] for r in dataset.roots):raise ValueError('Mixed executor configurations')
@@ -136,8 +140,11 @@ def load_model(path, device="cpu", *, expected_profile=None, expected_vision=Non
 def resume_agent(payload, agent, replay, dataset):
     if payload["dataset_fingerprint"] != dataset.fingerprint or payload["contract"] != dataset.contract.to_dict():
         raise ValueError("Resume dataset/contract differs from checkpoint")
-    # Default the new profile fields for pre-existing legacy KUAVO checkpoints.
-    if asdict(ModelConfig(**payload["model_config"])) != asdict(agent.model.cfg) or payload["train_config"] != asdict(agent.cfg):
+    # Parse legacy checkpoints with the original random sampling default.
+    saved_train = TrainConfig(**payload["train_config"])
+    if saved_train.latent_sampling != agent.cfg.latent_sampling:
+        raise ValueError("Resume latent sampling configuration differs from checkpoint")
+    if asdict(ModelConfig(**payload["model_config"])) != asdict(agent.model.cfg) or saved_train != agent.cfg:
         raise ValueError("Resume architecture or optimizer configuration mismatch")
     agent.model.load_state_dict(payload["model"])
     if agent.model.observation_encoder is not None:
@@ -151,5 +158,8 @@ def resume_agent(payload, agent, replay, dataset):
     agent.fb_optimizer.load_state_dict(payload["fb_optimizer"])
     agent.actor_optimizer.load_state_dict(payload["actor_optimizer"])
     agent.step = payload["step"]
+    if agent.latent_sampler.replay is None:
+        agent.latent_sampler.bind(replay, seed=payload["run_config"].get("seed", 0))
+    agent.latent_sampler.load_state_dict(payload.get("latent_sampler"), step=agent.step)
     replay.load_state_dict(payload["replay_rng"])
     restore_rng(payload["rng"])

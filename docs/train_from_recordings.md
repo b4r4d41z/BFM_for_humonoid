@@ -128,6 +128,93 @@ python tools/train_from_zarr.py data/zarr_decoupled_v4/orange_left \
 optional diagnostics; normal use needs no output path, manifest, SHA or age flags.
 
 
+## Training latent sampling
+
+Set `train.latent_sampling` in the YAML passed to the existing training command
+with `--config`. The three configurations are mutually exclusive. Omitting
+`latent_sampling` uses the original random spherical sampler.
+
+```yaml
+train:
+  latent_sampling:
+    mode: random
+    episode_refresh_interval: 1000
+```
+
+```yaml
+train:
+  latent_sampling:
+    mode: future_state
+    episode_refresh_interval: 1000
+```
+
+```yaml
+train:
+  latent_sampling:
+    mode: episode
+    episode_refresh_interval: 1000
+```
+
+Merge the selected block into your training YAML to retain the other optimizer
+settings. The interval must be a positive integer. It only schedules refreshes
+in `episode` mode.
+
+- `random` uses the existing Gaussian draw projected to radius `sqrt(latent_dim)`.
+- `future_state` independently draws one later retained observation per replay
+  row from its own segment. The current transition's next observation is the
+  earliest candidate. The last transition can only choose its own final next
+  observation, including at a terminal or truncation. Each update recomputes
+  the chosen states' latents through the current encoder and backward network.
+- `episode` averages the current backward embeddings for each successful Train
+  episode and projects the mean once. It counts the shared endpoints of adjacent
+  transitions once and includes the final next observation of each retained
+  segment. A successful row uses its own episode latent. Rows whose episode
+  lacks a positive success label draw independently and uniformly from the
+  successful Train pool. The configured outcome filter still determines which
+  rows are sampled. This mode requires at least one eligible episode with
+  `success: true` and the existing shared feature cache for visual training.
+
+Demonstration conditioning runs without gradients and uses the same detached
+latent for the online forward prediction, target action and forward prediction,
+and actor update. Training rows are sampled independently with replacement.
+Given the current model and episode cache, a row's latent depends only on that
+row and its own draw. The demonstration RNG uses a separate stream derived from
+the experiment seed. Other rows' next observations still supply
+the FB reference columns, and the diagonal uses each transition's actual next
+observation. The FB loss and optimization schedule are unchanged.
+
+In episode mode the cache is initialized after normalization and before the
+first update. It is refreshed before the next update after each configured
+number of completed steps. A refresh processes successful episodes in bounded
+batches using cached DINOv2 features. This adds a periodic pass through the
+successful episodes. Future-state mode instead adds one backward-encoding batch
+per update. Both modes reuse the dataset's feature cache when available. The
+frozen feature cache retains its existing format and identity. There is no random
+latent fallback for missing or degenerate demonstration embeddings.
+
+Checkpoints save the effective sampling configuration, the demonstration
+sampler RNG, and the episode pool and refresh step when applicable. Resume uses
+these saved values and rejects changes to the sampling configuration. Older
+checkpoints resume with the default random configuration.
+
+Validation action metrics keep their success-labeled Train reference task.
+Validation FB diagnostics use fixed seeded draws separate from training. In
+future-state mode the diagnostic uses futures from the held-out rows' own
+segments. In episode mode it independently draws from the current successful
+Train episode directions for each held-out row. Neither operation updates the
+training RNG, sampler, cache, or model. The Test split is excluded from
+training and periodic validation.
+
+TensorBoard and `metrics.jsonl` report latent mean and population standard
+deviation of the norm, mean pairwise cosine, per-coordinate population variance,
+and effective rank at the regular logging steps. Effective rank is the
+exponential of the entropy of the normalized centered covariance eigenvalues
+and is zero for a constant batch. Demonstration modes also report the number of
+distinct conditioning episodes sampled in the batch. Episode logs include
+the latest refresh step, its wall-clock duration in seconds, and mean
+`1 - cosine(old, new)` drift over matching episodes after a second refresh.
+Wall-clock duration varies across otherwise identical runs.
+
 ## Training, validation and experiment analysis
 
 Validation is opt-in for visual Sharpa training. `--validation` enables it at the
@@ -147,8 +234,8 @@ validation:
 The current backward map recomputes EpisodeBalancedZ using the successful Train
 episodes available to that run. Normalized action MSE, MAE and contract-group MAE
 are transition-weighted over all Validation episodes, with per-episode values
-included in `validation_metrics.jsonl`. The FB diagnostic uses fixed validation
-rows and a fixed seed for spherical latents and bootstrap policy noise. It uses
+included in `validation_metrics.jsonl`. The FB diagnostic uses fixed seeded validation rows and bootstrap policy noise
+with the selected latent sampling strategy. It uses
 the current online and target networks with the training loss implementation.
 A one-transition Validation set repeats its only row for the two-row FB estimator.
 Validation restores the model mode and RNG and leaves optimizer and replay state

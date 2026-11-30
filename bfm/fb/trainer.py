@@ -139,7 +139,7 @@ def train(config, *, resume=None):
         if cfg.get("vision"):
             raise ValueError("task56 cannot have vision configuration")
 
-        replay = BFMReplayBuffer(data.episodes, cfg["seed"])
+        replay = BFMReplayBuffer(data.episodes, cfg["seed"], dataset=data)
         vision, state_dim = {}, replay.data["observation"].shape[-1]
 
     requested = {
@@ -188,6 +188,8 @@ def train(config, *, resume=None):
         initialize_pretrained=not bool(resume),
     )
 
+    if not resume:
+        agent.latent_sampler.bind(replay, seed=cfg["seed"])
     refs, ref_ids = replay.reference_states(
         cfg["reference_count"],
         cfg["reference_seed"],
@@ -235,6 +237,7 @@ def train(config, *, resume=None):
         from bfm.data.feature_cache import FeatureCache
         replay.feature_cache = FeatureCache(cfg["feature_cache"], data, agent.model.observation_encoder)
 
+    agent.latent_sampler.prepare(agent.step)
     dataset_info = None
     validator = None
     selection = payload.get("checkpoint_selection") if payload else None
@@ -254,7 +257,8 @@ def train(config, *, resume=None):
                                         capture_output=True, check=False).returncode
                 dirty = {0: False, 1: True}.get(status)
         dataset_info.update(dataset_fingerprint=data.fingerprint, training_episode_ids=data.ids,
-                            source_revision=revision, source_dirty=dirty)
+                            source_revision=revision, source_dirty=dirty,
+                            latent_sampling=asdict(agent.cfg.latent_sampling))
 
     if validation_cfg.enabled:
         validator = PeriodicValidation(data, replay.feature_cache, data.manifest_path, cfg.get("feature_cache"),
@@ -283,18 +287,18 @@ def train(config, *, resume=None):
             if validator is not None:
                 val_log = stack.enter_context((output / "validation_metrics.jsonl").open("a"))
             while agent.step < cfg["training_steps"]:
+                next_step = agent.step + 1
+                log_step = (next_step % cfg["logging_interval"] == 0
+                            or next_step == 1 or next_step == cfg["training_steps"])
                 metrics = agent.update(
                     replay.sample_transitions(
-                        cfg["batch_size"]
+                        cfg["batch_size"], include_indices=agent.cfg.latent_sampling.mode != "random"
                     ),
                     policy_dt=data.contract.policy_dt,
+                    latent_metrics=log_step,
                 )
 
-                if (
-                    agent.step % cfg["logging_interval"] == 0
-                    or agent.step == 1
-                    or agent.step == cfg["training_steps"]
-                ):
+                if log_step:
                     record = {
                         "step": agent.step,
                         **metrics,
