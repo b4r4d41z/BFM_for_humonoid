@@ -12,6 +12,7 @@ from .agent import TrainConfig
 from .checkpoint import load_payload, restore_rng, rng_state
 from .latent_sampler import validation_latents
 from .latents import balanced_task, embed_episodes
+from .model import ModelConfig
 from .offline_evaluation import action_metrics, check_contract, check_overlap, heldout_replay
 
 
@@ -113,7 +114,8 @@ def checkpoint_selection(output, resume, payload, validator):
         saved = checked(candidate)
         if (saved is None or saved['best_training_step'] != candidate['step']
                 or saved['best_validation_score'] is None
-                or any(candidate[key] != payload[key] for key in ('dataset_fingerprint', 'model_config'))
+                or candidate['dataset_fingerprint'] != payload['dataset_fingerprint']
+                or ModelConfig(**candidate['model_config']) != ModelConfig(**payload['model_config'])
                 or TrainConfig(**candidate['train_config']) != TrainConfig(**payload['train_config'])
                 or candidate['run_config'].get('experiment_id') != payload['run_config'].get('experiment_id')):
             raise ValueError(f'Best checkpoint is incompatible with resume: {path}')

@@ -1,0 +1,170 @@
+# Offline FB with advantage weighting
+
+The three experimental presets retain the prepared Zarr dataset, Train split,
+observation encoder, action representation, and shared frozen DINOv2 feature
+cache. Each preset changes the actor objective and uses one Forward Network.
+The choice of latent sampler is the only difference among the three presets.
+
+## Training and analysis
+
+From the repository root, give the trainer a prepared dataset directory or its
+manifest. It discovers the shared feature cache beside the dataset by default.
+Use `--feature-cache /path/to/cache` to select its existing alternate location.
+
+```bash
+python tools/train_from_zarr.py "$DATASET" \
+  --config configs/fb/fb_aw_random_offline.yaml --validation-interval 10000
+python tools/train_from_zarr.py "$DATASET" \
+  --config configs/fb/fb_aw_future_state_offline.yaml --validation-interval 10000
+python tools/train_from_zarr.py "$DATASET" \
+  --config configs/fb/fb_aw_episode_offline.yaml --validation-interval 10000
+```
+
+The launcher assigns a fresh run directory to each invocation. Use the generated
+run path for analysis or resume. `best` is selected by the existing validation
+action MSE. For a run without validation, select `last` explicitly.
+
+```bash
+python tools/analyze_experiment.py --run-dir "$RUN" --checkpoint best --device cuda:0
+python tools/train_from_zarr.py "$DATASET" --resume "$RUN/last.pt" --steps 310000
+```
+
+Episode sampling uses the existing successful-Train episode cache and requires
+the shared visual feature cache. Future-state sampling uses each replay row's
+own retained trajectory segment. Random latents are sampled independently
+of the recorded action and trajectory. The demonstration-conditioned modes
+associate the latent with states from a demonstration. In each case the same
+latent conditions the FB and actor updates, and its assignment by itself offers
+no guarantee that the recorded action has high advantage.
+
+## Forward-Backward representation
+
+The model exposes Forward tensors as `[num_forward_networks, batch, latent_dim]`.
+For each head, the online successor score is
+\(M_{ij}=F(s_i,a_i,z_i)^\top B(s'_j)\). Its residual subtracts the discounted
+target score. The diagonal uses the row's immediate successor and the
+off-diagonal columns come from independent replay draws.
+
+For a single head, the target score before duration discount and terminal
+masking is \(\bar F(s'_i,a'_i,z_i)^\top\bar B(s'_j)\). With two heads, target
+scores use the existing mean minus `fb_pessimism` times the absolute head
+disagreement. Nonzero pessimism requires two heads.
+
+The TD objective takes half the mean squared off-diagonal residual and
+subtracts the mean diagonal residual for **each** head. The twin version sums
+those contributions and applies Backward orthogonality once, just as in the
+original trainer. Identical twin residuals therefore contribute twice the
+single-head TD loss at the same orthogonality coefficient. Compare absolute FB
+loss values and relative regularization strengths with this scaling in mind.
+There is one frozen target per Forward head, and the target Backward Network
+and target observation fusion continue to use the existing EMA updates.
+
+For actor values, \(Q_z(s,a)=F(s,a,z)^\top z\) for one head. The two-head path
+takes the minimum of the two head values. Computing the minimum directly
+avoids cancellation in the previous equivalent mean-minus-disagreement form.
+
+## Censored Gaussian policy and advantage weighting
+
+The actor's existing MLP produces the location \(\mu=\tanh(f(s,z))\).
+Deterministic inference returns this location. The stochastic policy draws a
+fixed-scale Gaussian centered at \(\mu\), then clamps the action to \([-1,1]\).
+The location is the deterministic control output. The expectation after
+clamping can differ from it.
+
+Recorded interior actions use the Gaussian density. Each exact lower endpoint
+uses \(\log\Phi((-1-\mu)/\sigma)\), and each upper endpoint uses
+\(\log\Phi((\mu-1)/\sigma)\). These are tail masses. The implementation evaluates
+the tail log-CDF with a scaled complementary error function and sums over
+action coordinates. Replay overshoots within the existing normalized-action
+tolerance \(10^{-5}\) are snapped to the endpoint. An interior value next to
+an endpoint remains a density event. Larger overshoots and nonfinite actions
+raise an error. The same censored policy draws the bootstrap and advantage
+samples. The configured scale must keep rail likelihood gradients representable
+in the FP32 actor. Legacy sampling retains its previous clipped-noise behavior.
+
+After the FB update, the actor sees the refreshed observation embedding. The
+trainer evaluates \(Q_\text{demo}\) at the recorded action and estimates
+\(V_\pi\) by averaging Q over `policy_samples` independent stochastic actions
+per row. The advantage is \(A_i=Q_\text{demo,i}-V_{\pi,i}\).
+
+The two weighting rules follow the specified equations. [Section 3.2, equations 8 and 9](https://arxiv.org/html/2412.04368#S3.SS2)
+
+- WIS uses \(u_i=A_i/T\) and \(w=\operatorname{softmax}(u)\).
+- IWIS uses \(\log v_i=u_i-\operatorname{logsumexp}_{j\ne i}(u_j)\), then
+  normalizes with \(w'=\operatorname{softmax}(\log v)\). The implementation
+  computes leave-one-out log-sums by prefix and suffix scans.
+
+Both require at least two replay rows. Equal advantages produce uniform
+weights. Optional normalization applies a batch mean and population standard
+deviation with epsilon \(10^{-8}\) before temperature scaling. It is disabled by
+default because it changes weighting relative to the unnormalized rule.
+
+The actor minimizes the negative weighted sum of recorded-action log
+likelihoods. Advantages, policy samples used for estimation, Forward scores and
+weights are detached. Gradients from this loss reach only the actor MLP. The
+observation fusion remains trainable through the FB loss. Vanilla FB instead
+optimizes the sampled action's negative Q and uses its original actor optimizer
+path. The order remains FB update, actor update, then target update.
+
+## Settings and ablations
+
+```yaml
+model:
+  num_forward_networks: 1
+  policy_distribution: censored_gaussian
+  actor_std: 0.2
+train:
+  actor_objective: advantage_weighted
+  fb_pessimism: 0.0
+  advantage_weighting:
+    temperature: 1.0
+    policy_samples: 8
+    weighting: iwis
+    normalize_advantage: false
+  latent_sampling:
+    mode: random
+    episode_refresh_interval: 1000
+```
+
+These are initial experimental settings. To isolate the weighting objective,
+compare `actor_objective: fb` and `advantage_weighted` with the same number of
+heads and censored policy. To isolate the effect of the ensemble, change only
+`num_forward_networks` to 2. For a legacy Vanilla FB comparison, use
+`policy_distribution: legacy` with `actor_objective: fb`. For WIS versus IWIS,
+change only `weighting`. Keep the seed and dataset splits fixed and account
+for the TD scaling when interpreting single- and twin-head results.
+
+Checkpoints store the resolved model and training settings, target and optimizer
+state, and existing RNG and latent sampler state. Older checkpoints default to
+two heads, the legacy policy, and the Vanilla FB actor objective. Start a new run
+to change a head count, policy distribution, actor objective, or AW settings.
+Task Z files remain bound to the exact checkpoint used to generate them, and
+runtime inference remains deterministic for both policy types.
+
+## Metrics and experimental scope
+
+TensorBoard and JSONL record these statistics in the `aw/` group.
+
+- `q_demo_mean`, `q_policy_mean`, `advantage_mean`, `advantage_std`,
+  `advantage_min`, `advantage_max`, and `advantage_positive_fraction` summarize
+  the raw advantage estimate.
+- `weight_min`, `weight_max`, `weight_entropy`, `effective_sample_size`, and
+  `effective_sample_fraction` describe the weighting distribution.
+  ESS is \(1/\sum_i w_i^2\), and its fraction divides by the batch size.
+- `log_prob_mean`, `actor_loss`, and `action_mse` summarize likelihood,
+  the weighted loss, and the deterministic location's agreement with recorded
+  normalized actions. The common actor sample statistics summarize the policy
+  samples used for advantage estimation in AW.
+
+Legacy actor loss is a negative Q statistic. AW actor loss is a weighted
+negative log likelihood. Their magnitudes are on different scales. The
+validation MAE, MSE and group errors retain their existing definitions and the
+MSE remains the best-checkpoint criterion.
+
+This adaptation isolates offline advantage weighting in the repository's
+existing FB implementation. It uses the existing backward representation and
+actor MLP, a configurable one- or two-head Forward Q estimate, a censored
+fixed-scale policy and a finite-sample policy-value estimate. The paper's
+autoregressive representation machinery and other auxiliary mechanisms are
+outside this experiment. Data preparation, the feature cache format, and
+deterministic deployment use the existing interfaces.

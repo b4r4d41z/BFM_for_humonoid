@@ -31,3 +31,5 @@ Train with periodic validation using
 `python tools/train_from_zarr.py data/zarr_decoupled_v4/orange_left --validation-interval 10000`.
 Analyze the validation-selected checkpoint with `python tools/analyze_experiment.py --run-dir "$RUN"`.
 See [workflow and failure/reuse semantics](docs/train_from_recordings.md).
+
+See [the FB-AW experimental guide](docs/fb_aw.md) for the single-Forward presets, weighting equations, and ablation settings.

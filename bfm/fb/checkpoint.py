@@ -95,6 +95,7 @@ def load_payload(path):
                     or type(c.get('physics_hz')) is not int or c['physics_hz']<=0 or 'execution' in payload):
                 raise ValueError('Invalid decoupled checkpoint control identity')
         cfg = ModelConfig(**payload["model_config"])
+        TrainConfig(**payload["train_config"]).validate_model(cfg)
         if payload.get('observation_profile') != cfg.observation_profile:
             raise ValueError('Checkpoint observation profile mismatch; old collection-v2 checkpoints are unsupported')
         if cfg.observation_profile == 'vision_proprio_v1':
@@ -114,6 +115,7 @@ def load_payload(path):
     if payload.get("state_fields") != list(STATE_FIELDS):
         raise ValueError("Checkpoint state ordering mismatch")
     cfg = ModelConfig(**payload["model_config"])
+    TrainConfig(**payload["train_config"]).validate_model(cfg)
     if (cfg.state_dim, cfg.action_dim) != (STATE_DIM, 8):
         raise ValueError("Checkpoint does not match KUAVO state/action view")
     KuavoContract(**payload["contract"])
@@ -144,7 +146,14 @@ def resume_agent(payload, agent, replay, dataset):
     saved_train = TrainConfig(**payload["train_config"])
     if saved_train.latent_sampling != agent.cfg.latent_sampling:
         raise ValueError("Resume latent sampling configuration differs from checkpoint")
-    if asdict(ModelConfig(**payload["model_config"])) != asdict(agent.model.cfg) or saved_train != agent.cfg:
+    saved_model = ModelConfig(**payload["model_config"])
+    if (saved_model.num_forward_networks != agent.model.cfg.num_forward_networks
+            or saved_model.policy_distribution != agent.model.cfg.policy_distribution):
+        raise ValueError("Resume Forward Network count or policy distribution differs from checkpoint")
+    if (saved_train.actor_objective != agent.cfg.actor_objective
+            or saved_train.advantage_weighting != agent.cfg.advantage_weighting):
+        raise ValueError("Resume actor objective or advantage weighting configuration differs from checkpoint")
+    if saved_model != agent.model.cfg or saved_train != agent.cfg:
         raise ValueError("Resume architecture or optimizer configuration mismatch")
     agent.model.load_state_dict(payload["model"])
     if agent.model.observation_encoder is not None:

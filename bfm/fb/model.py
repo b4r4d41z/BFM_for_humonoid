@@ -5,7 +5,7 @@ import torch
 from torch import nn
 
 from bfm.data.normalization import StateNormalizer
-from .networks import LatentActor, mlp
+from .networks import LatentActor, mlp, validate_policy_distribution
 
 
 @dataclass
@@ -19,6 +19,8 @@ class ModelConfig:
     noise_clip: float = 0.3
     observation_profile: str = 'task56'
     vision: dict = field(default_factory=dict)
+    num_forward_networks: int = 2
+    policy_distribution: str = "legacy"
 
     def __post_init__(self):
         if self.observation_profile not in ('task56', 'vision_proprio_v1'):
@@ -29,6 +31,9 @@ class ModelConfig:
             raise ValueError("Network dimensions/layers must be positive")
         if not (0 <= self.actor_std < float('inf') and 0 <= self.noise_clip < float('inf')):
             raise ValueError("Invalid policy noise")
+        if type(self.num_forward_networks) is not int or self.num_forward_networks not in (1, 2):
+            raise ValueError("num_forward_networks must be 1 or 2")
+        validate_policy_distribution(self.policy_distribution, self.actor_std)
 
 
 class FBModel(nn.Module):
@@ -50,9 +55,11 @@ class FBModel(nn.Module):
         self.backward = mlp(cfg.state_dim, cfg.latent_dim, cfg.hidden_dim, cfg.hidden_layers)
         self.forwards = nn.ModuleList([
             mlp(cfg.state_dim + cfg.action_dim + cfg.latent_dim, cfg.latent_dim, cfg.hidden_dim, cfg.hidden_layers)
-            for _ in range(2)
+            for _ in range(cfg.num_forward_networks)
         ])
-        self.actor = LatentActor(cfg.state_dim, cfg.action_dim, cfg.latent_dim, cfg.hidden_dim, cfg.hidden_layers)
+        self.actor = LatentActor(cfg.state_dim, cfg.action_dim, cfg.latent_dim, cfg.hidden_dim, cfg.hidden_layers,
+                                 policy_distribution=cfg.policy_distribution, actor_std=cfg.actor_std,
+                                 noise_clip=cfg.noise_clip)
 
     @property
     def device(self):
@@ -124,7 +131,7 @@ class FBModel(nn.Module):
         z = torch.as_tensor(z, dtype=torch.float32, device=self.device)
         if z.shape != (len(x), self.cfg.latent_dim) or not torch.isfinite(z).all():
             raise ValueError("Actor needs one finite latent per state")
-        return self.actor(x, z, std=0. if deterministic else self.cfg.actor_std, noise_clip=self.cfg.noise_clip)
+        return self.actor(x, z) if deterministic else self.actor.sample(x, z)
 
     def goal_inference(self, goal_states):
         return self.project_z(self.backward_map(goal_states))
