@@ -1,16 +1,16 @@
 dataset_schema: sharpa_decoupled_v4
-allow_sampled_control_approximation: true  # Passive snapshots approximate full-rate human control.
+allow_sampled_control_approximation: true
 observation_profile: vision_proprio_v1
 dataset_manifest: data/zarr_decoupled_v4/manifest.json
-output_dir: runs/fb/fb_aw
+output_dir: runs/fb/fb_aw_extended
 outcome: all
 
 seed: 0
 device: cuda
 
-batch_size: 64
+batch_size: 128
 training_steps: 300000
-checkpoint_interval: 10000
+checkpoint_interval: 5000
 logging_interval: 10
 
 reference_count: 1024
@@ -39,17 +39,20 @@ model:
 
 train:
   actor_objective: advantage_weighted
+
   advantage_weighting:
     temperature: 1.0
-    policy_samples: 8
-    weighting: iwis
-    normalize_advantage: false
+    policy_samples: 16
+    weighting: wis
+    normalize_advantage: true
+
   latent_sampling:
     mode: random
     episode_refresh_interval: 1000
+
   discount: 0.993322
   tau: 0.005
-  learning_rate_fb: 0.00001
+  learning_rate_fb: 0.000005
   learning_rate_actor: 0.00001
   orthonormalization_coefficient: 1.0
   gradient_clip_norm: 10.0
