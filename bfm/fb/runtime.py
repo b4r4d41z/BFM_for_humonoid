@@ -4,6 +4,7 @@ import hashlib
 import time
 from pathlib import Path
 import torch
+import numpy as np
 from bfm.contracts.vision import CAMERAS, PROPRIO_DIM
 from .checkpoint import load_model
 
@@ -94,14 +95,20 @@ class VisualRuntime:
         if not isinstance(value, dict) or set(value) != {'proprio', *CAMERAS}:
             raise ValueError('Expected only proprio and the three named cameras')
         result = {}
-        q = torch.as_tensor(value['proprio'], device=self.model.device)
+        def input_tensor(array):
+            # PyTorch tensors cannot enforce NumPy's read-only storage contract.
+            if isinstance(array, np.ndarray) and not array.flags.writeable:
+                return torch.tensor(array, device=self.model.device)
+            return torch.as_tensor(array, device=self.model.device)
+
+        q = input_tensor(value['proprio'])
         if q.shape == (PROPRIO_DIM,):
             q = q[None]
         if q.shape != (1, PROPRIO_DIM) or not torch.isfinite(q).all():
             raise ValueError('Runtime proprio must be finite [116] or [1,116]')
         result['proprio'] = q.float()
         for camera in CAMERAS:
-            image = torch.as_tensor(value[camera], device=self.model.device)
+            image = input_tensor(value[camera])
             if image.ndim == 3:
                 image = image[None]
             if image.dtype != torch.uint8 or image.ndim != 4 or image.shape[0] != 1 or image.shape[-1] != 3 or min(image.shape[1:3]) < 1:
@@ -156,6 +163,11 @@ def validate_ros_config(config):
     from bfm.contracts.sharpa import SharpaContract, SharpaV4Contract
     v4=config.get('control_contract_version',3)==4
     decoupled=config.get('control_architecture')=='decoupled_teleoperation_v1'
+    runtime_mode = config.get('runtime_mode', 'synchronous')
+    if runtime_mode not in ('synchronous', 'asynchronous'):
+        raise ValueError('runtime_mode must be synchronous or asynchronous')
+    if runtime_mode == 'asynchronous' and not (v4 and decoupled):
+        raise ValueError('Asynchronous runtime requires decoupled_teleoperation_v1 v4')
     if config.get('control_architecture') not in (None,'executor_v1','decoupled_teleoperation_v1'):raise ValueError('Unknown runtime architecture')
     if decoupled and (not v4 or type(config.get('physics_hz')) is not int or config['physics_hz']<=0 or 'execution_status_topic' in config or 'ack_timeout_wall_s' in config):raise ValueError('Invalid decoupled runtime configuration')
     if config.get('control_contract_version',3) not in (3,4):raise ValueError('Unknown runtime contract')

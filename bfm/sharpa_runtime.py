@@ -1,4 +1,10 @@
 """Frozen task56 inference and explicit physical ROS controller messages."""
+from collections import namedtuple
+from dataclasses import dataclass
+from threading import Lock
+import time
+from types import MappingProxyType
+
 import numpy as np
 import torch
 from bfm.contracts.sharpa import GROUPS, JOINTS, SLICES, ActionNormalizer, flatten_state
@@ -34,8 +40,21 @@ class SharpaRunner:
         return self.actions.physical(self.model.act(state, self.z, deterministic=True))[0].cpu().numpy()
 
 
+MeasuredJoints = namedtuple('MeasuredJoints', 'name position velocity')
+
+
+@dataclass(frozen=True)
+class ObservationSnapshot:
+    request_id: int
+    generation: int
+    simulation_ns: int
+    created_at: float
+    receive_times: MappingProxyType
+    observation: MappingProxyType
+
+
 class VisualObservationBuffer:
-    """Latest received measurements in one monotonic clock; no header-clock mixing."""
+    """Latest measurements, timestamped on the same monotonic clock."""
     def __init__(self, max_age_s, cameras, max_camera_skew_s=None):
         if not np.isfinite(max_age_s) or max_age_s <= 0:
             raise ValueError('Positive finite runtime freshness required')
@@ -43,34 +62,73 @@ class VisualObservationBuffer:
             raise ValueError('Positive finite camera skew limit required')
         self.max_age, self.cameras, self.max_skew = max_age_s, tuple(cameras), max_camera_skew_s
         self.samples = {}
+        self._lock = Lock()
 
-    def receive(self, source, value, receive_time):
+    def receive(self, source, value, receive_time, *, transfer_image=False):
+        """transfer_image transfers exclusive ownership of a freshly decoded RGB array."""
         if source not in ('joints', *self.cameras) or not np.isfinite(receive_time):
             raise ValueError('Unknown visual source or invalid receive time')
-        if source in self.samples and receive_time < self.samples[source][0]:
-            raise ValueError('Receive clock moved backwards')
-        self.samples[source] = (receive_time, value)
+        if source == 'joints':
+            value = MeasuredJoints(tuple(value.name), tuple(value.position), tuple(value.velocity))
+        else:
+            value = np.asarray(value)
+            if not transfer_image:
+                value = value.copy()
+            elif not value.flags.owndata or not value.flags.c_contiguous:
+                raise ValueError('Image ownership transfer requires an owned contiguous array')
+            value.flags.writeable = False
+        with self._lock:
+            if source in self.samples and receive_time < self.samples[source][0]:
+                raise ValueError('Receive clock moved backwards')
+            self.samples[source] = (receive_time, value)
+
+    def _latest(self):
+        with self._lock:
+            return self.samples.copy()  # Only copy references while locked.
+
+    def describe(self, times, now):
+        sources = ('joints', *self.cameras)
+        ages = {key: now-times[key] if key in times else None for key in sources}
+        skew = None
+        if all(c in times for c in self.cameras):
+            stamps = [times[c] for c in self.cameras]
+            skew = max(stamps) - min(stamps)
+        return dict(source_ages_s=ages, camera_skew_s=skew)
 
     def diagnostics(self, tick_time):
-        sources = ('joints', *self.cameras)
-        ages = {s: tick_time-self.samples[s][0] if s in self.samples else None for s in sources}
-        times = [self.samples[c][0] for c in self.cameras if c in self.samples]
-        return {'source_ages_s': ages, 'camera_skew_s': float(np.ptp(times)) if len(times) == len(self.cameras) else None}
+        return self.describe({k: v[0] for k, v in self._latest().items()}, tick_time)
+
+    def validate(self, diagnostics):
+        ages = diagnostics['source_ages_s'].values()
+        if None in ages:
+            return False
+        if not all(np.isfinite(age) and 0 <= age <= self.max_age for age in ages):
+            raise RuntimeError('Future/stale visual observation; stopping publication')
+        if self.max_skew is not None and diagnostics['camera_skew_s'] > self.max_skew:
+            raise RuntimeError('Runtime inter-camera skew exceeds configured limit')
+        return True
+
+    def capture(self, tick_time=None, *, request_id, generation, simulation_ns, clock=time.monotonic):
+        from bfm.contracts.vision import proprioception
+        with self._lock:
+            samples = self.samples.copy()
+            if tick_time is None:
+                tick_time = clock()
+        times = {k: v[0] for k, v in samples.items()}
+        if not self.validate(self.describe(times, tick_time)):
+            return None
+        joints = samples['joints'][1]
+        q = proprioception(joints.name, joints.position, joints.velocity)
+        q.flags.writeable = False
+        obs = {'proprio': q[None]}
+        obs.update({c: samples[c][1][None] for c in self.cameras})
+        return ObservationSnapshot(request_id, generation, simulation_ns, tick_time,
+                                   MappingProxyType(times), MappingProxyType(obs))
 
     def snapshot(self, tick_time):
-        from bfm.contracts.vision import proprioception
-        sources = ('joints', *self.cameras)
-        if any(source not in self.samples for source in sources):
-            return None
-        ages = [tick_time-self.samples[source][0] for source in sources]
-        if not np.isfinite(tick_time) or min(ages) < 0 or max(ages) > self.max_age:
-            raise RuntimeError('Future/stale visual observation; stopping publication')
-        if self.max_skew is not None and np.ptp([self.samples[c][0] for c in self.cameras]) > self.max_skew:
-            raise RuntimeError('Runtime inter-camera skew exceeds configured limit')
-        joints = self.samples['joints'][1]
-        result = {'proprio': proprioception(joints.name, joints.position, joints.velocity)[None]}
-        result.update({c: self.samples[c][1][None] for c in self.cameras})
-        return result
+        snapshot = self.capture(tick_time, request_id=0, generation=0, simulation_ns=0)
+        if snapshot is not None:
+            return dict(snapshot.observation)
 
 
 def fill_messages(physical, arm, hand, action):

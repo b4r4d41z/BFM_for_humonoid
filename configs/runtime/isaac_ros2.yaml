@@ -22,6 +22,7 @@ output_topics:
 
 # Evaluation defaults; CLI overrides these values. Safety/logging are mandatory.
 mode: shadow
+runtime_mode: synchronous
 warmup_ticks: 10
 max_policy_steps: 300
 safety:

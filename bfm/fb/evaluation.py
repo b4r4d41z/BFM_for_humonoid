@@ -76,7 +76,7 @@ class RolloutLogger:
         self.summary['published_policy_steps'] += int(row['published'])
         self.summary['warmup_steps'] += int(row['warmup'])
         self.summary['safety_interventions'] += int(row['safety_intervention'])
-        self.summary['invalid_stale_observations'] += int(not row['observation_valid'])
+        self.summary['invalid_stale_observations'] += int(row['observation_valid'] is False)
         if row['inference_latency_s'] is not None:
             self.latencies.append(row['inference_latency_s'])
 
@@ -113,15 +113,42 @@ class Evaluation:
         self.stopped = True
         self.logger.close(reason)
 
-    def tick(self, publish, check_publishers=lambda: None):
-        if self.stopped:
-            return
-        self.steps += 1
-        row = dict(policy_step=self.steps, runtime_timestamp=self.clock(), mode=self.mode,
+    def prepare_action(self, normalized, obs, row):
+        normalized = np.asarray(normalized)
+        if normalized.shape != (26,) or not np.isfinite(normalized).all() or (np.abs(normalized) > 1).any():
+            raise ValueError('Expected a finite normalized 26D action in [-1,1]')
+        raw = self.safety.normalizer.physical(normalized).numpy()
+        applied, limited = self.safety.apply(raw, obs['proprio'])
+        row.update(normalized_action=normalized.tolist(), raw_physical_action=raw.tolist(),
+                   applied_physical_action=applied.tolist(), safety_intervention=bool(limited), limited_dimensions=limited)
+        return applied
+
+    def finish_action(self, applied, row, publish):
+        self.ready += 1
+        if row['warmup']:
+            row['publication_status'] = 'warmup'
+        elif self.mode == 'shadow':
+            row['publication_status'] = 'shadow'
+            self.safety.commit(applied)  # Virtual previous applied target for diagnostics.
+        else:
+            publication = publish(applied)
+            if isinstance(publication, dict):
+                row.update(publication)
+            self.safety.commit(applied)
+            row.update(published=True, publication_status='published')
+
+    def tick_row(self):
+        return dict(policy_step=self.steps, runtime_timestamp=self.clock(), mode=self.mode,
                    observation_valid=False, source_ages_s=None, camera_skew_s=None,
                    inference_latency_s=None, normalized_action=None, raw_physical_action=None,
                    applied_physical_action=None, safety_intervention=False, limited_dimensions=[],
                    published=False, publication_status='waiting', warmup=False)
+
+    def tick(self, publish, check_publishers=lambda: None):
+        if self.stopped:
+            return
+        self.steps += 1
+        row = self.tick_row()
         try:
             row.update(self.buffer.diagnostics(self.clock()))
             obs = self.buffer.snapshot(self.clock())
@@ -137,28 +164,16 @@ class Evaluation:
                 row['inference_latency_s'] = self.clock()-start
                 row.update(getattr(self.runtime, 'last_profile', {}))
                 row['inference_precision'] = getattr(self.runtime, 'precision', 'fp32')
-                raw = ActionNormalizer().physical(normalized).numpy()
-                applied, limited = self.safety.apply(raw, obs['proprio'])
-                row.update(normalized_action=np.asarray(normalized).tolist(), raw_physical_action=raw.tolist(),
-                           applied_physical_action=applied.tolist(), safety_intervention=bool(limited), limited_dimensions=limited)
+                applied = self.prepare_action(normalized, obs, row)
                 # Revalidate receive ages after inference, before any publication.
                 row.update(self.buffer.diagnostics(self.clock()))
                 row['observation_valid'] = False
                 if self.buffer.snapshot(self.clock()) is None:
                     raise RuntimeError('Observations disappeared during inference')
                 row['observation_valid'] = True
-                self.ready += 1
-                if row['warmup']:
-                    row['publication_status'] = 'warmup'
-                elif self.mode == 'shadow':
-                    row['publication_status'] = 'shadow'
-                    self.safety.commit(applied)  # Virtual previous applied target for diagnostics.
-                else:
+                if not row['warmup'] and self.mode == 'closed-loop':
                     check_publishers()
-                    publication=publish(applied)
-                    if isinstance(publication,dict):row.update(publication)
-                    self.safety.commit(applied)
-                    row.update(published=True, publication_status='published')
+                self.finish_action(applied, row, publish)
         except Exception as exc:
             row.update(error=f'{type(exc).__name__}: {exc}', publication_status='failed')
             self.logger.record(row)
