@@ -131,8 +131,9 @@ optional diagnostics; normal use needs no output path, manifest, SHA or age flag
 ## Training latent sampling
 
 Set `train.latent_sampling` in the YAML passed to the existing training command
-with `--config`. The three configurations are mutually exclusive. Omitting
-`latent_sampling` uses the original random spherical sampler.
+with `--config`. Omitting `latent_sampling` uses the original random spherical
+sampler. For a mixture of random and Global Task Z conditioning, use the
+FB-AW global-mixed preset. [Global-aligned latent sampling](fb_aw.md#global-aligned-latent-sampling)
 
 ```yaml
 train:

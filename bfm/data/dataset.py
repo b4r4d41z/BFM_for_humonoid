@@ -14,6 +14,7 @@ class BFMDataset:
     """
     def __init__(self, manifest, split="train"):
         path = Path(manifest)
+        self.split = split
         self.manifest = json.loads(path.read_text())
         if self.manifest.get("schema_version") != SCHEMA_VERSION or not self.manifest.get("dataset_id"):
             raise ValueError("Manifest requires schema_version=2.0.0 and dataset_id")

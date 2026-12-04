@@ -67,7 +67,8 @@ class PeriodicValidation:
             torch.manual_seed(42)
             config = agent.cfg.latent_sampling
             rows = self.indices if config.mode == 'random' else self.conditioned_indices
-            diagnostic_z = validation_latents(model, config, self.replay, rows, episodes, seed=42)
+            diagnostic_z = validation_latents(model, config, self.replay, rows, episodes,
+                                              seed=42, global_z=z)
             diagnostic = agent.fb_diagnostics(self.replay.transitions(rows),
                                               policy_dt=self.training.contract.policy_dt, z=diagnostic_z)
             if not all(np.isfinite(value) for value in diagnostic.values()):

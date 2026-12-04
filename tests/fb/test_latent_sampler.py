@@ -1,5 +1,6 @@
 """Replay alignment, latent conditioning, and exact short-run resumption."""
 import copy
+from dataclasses import asdict
 import json
 import math
 
@@ -184,7 +185,7 @@ def test_episode_requires_success_labels_and_cached_visual_features(visual_repla
         sampler.prepare(0)
 
 
-@pytest.mark.parametrize("mode", ["future_state", "episode"])
+@pytest.mark.parametrize("mode", ["future_state", "episode", "global_mixed"])
 def test_same_conditioner_reaches_targets_forward_and_actor(mode, visual_replay, monkeypatch):
     _, replay = visual_replay
     agent = FBAgent(ModelConfig(state_dim=16, action_dim=26, latent_dim=5, hidden_dim=12,
@@ -240,12 +241,18 @@ def test_visual_modes_smoke_validation_and_exact_resume(mode, stop, experiment, 
     control = {**cfg, "validation": {}, "output_dir": str(tmp_path/"control"), "training_steps": stop}
     partial = train(control)
     saved = load_payload(partial)
-    assert saved["train_config"]["latent_sampling"] == options
+    effective_options = asdict(LatentSamplingConfig.parse(options))
+    assert saved["train_config"]["latent_sampling"] == effective_options
     if mode == "episode":
         state = saved["latent_sampler"]
         assert state["refresh_step"] == (0 if stop == 2 else 2)
         assert state["episode_ids"] == ["store0", "store1", "store2"]
-    continued = train({**control, "training_steps": 4}, resume=partial)
+    legacy = partial.with_name("legacy.pt")
+    for config in (saved["train_config"], saved["run_config"]["train"]):
+        for key in ("global_fraction", "global_refresh_interval"):
+            config["latent_sampling"].pop(key)
+    torch.save(saved, legacy)
+    continued = train({**control, "training_steps": 4}, resume=legacy)
     a, b = load_payload(uninterrupted), load_payload(continued)
     for key in ("model", "target_F", "target_B", "target_fusion", "fb_optimizer",
                 "actor_optimizer", "rng", "replay_rng"):
@@ -270,7 +277,7 @@ def test_visual_modes_smoke_validation_and_exact_resume(mode, stop, experiment, 
     tags = EventAccumulator(str(uninterrupted.parent/"tensorboard")).Reload().Tags()["scalars"]
     assert "latent/norm_mean" in tags
     assert ("latent/cache_refresh_time" in tags) == (mode == "episode")
-    assert json.loads(uninterrupted.with_name("config.json").read_text())["train"]["latent_sampling"] == options
+    assert json.loads(uninterrupted.with_name("config.json").read_text())["train"]["latent_sampling"] == effective_options
     assert load_model(uninterrupted, expected_profile=PROFILE)[0].cfg.latent_dim == 4
     other_mode = "episode" if mode == "random" else "random"
     with pytest.raises(ValueError, match="Resume latent sampling configuration"):

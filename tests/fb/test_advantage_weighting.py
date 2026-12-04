@@ -299,9 +299,9 @@ def test_aw_gradients_reach_only_actor(visual_manifest):
     assert all(torch.isfinite(value) for value in metrics.values())
 
 
-def test_presets_are_complete_and_vary_only_by_latent_mode():
+def test_existing_presets_are_complete_and_keep_branch_settings():
     root = Path(__file__).resolve().parents[2] / "configs" / "fb"
-    presets = []
+    demonstration_presets = []
     base = yaml.safe_load((root/"vision_offline.yaml").read_text())
     for mode in ("random", "future_state", "episode"):
         cfg = yaml.safe_load((root/f"fb_aw_{mode}_offline.yaml").read_text())
@@ -313,10 +313,16 @@ def test_presets_are_complete_and_vary_only_by_latent_mode():
         model = ModelConfig(**cfg["model"], observation_profile=cfg["observation_profile"], vision=cfg["vision"])
         settings.validate_model(model)
         assert model.num_forward_networks == 1 and model.policy_distribution == "censored_gaussian"
-        assert settings.actor_objective == "advantage_weighted" and settings.advantage_weighting.weighting == "iwis"
-        cfg["train"]["latent_sampling"].pop("mode")
-        presets.append(cfg)
-    assert presets[0] == presets[1] == presets[2]
+        assert settings.actor_objective == "advantage_weighted"
+        if mode == "random":
+            assert settings.advantage_weighting.weighting == "wis"
+            assert settings.advantage_weighting.policy_samples == 16
+            assert settings.advantage_weighting.normalize_advantage
+        else:
+            assert settings.advantage_weighting.weighting == "iwis"
+            cfg["train"]["latent_sampling"].pop("mode")
+            demonstration_presets.append(cfg)
+    assert demonstration_presets[0] == demonstration_presets[1]
 
 
 def aw_config(cfg, mode, heads=1):

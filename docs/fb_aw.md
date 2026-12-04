@@ -1,9 +1,9 @@
 # Offline FB with advantage weighting
 
-The three experimental presets retain the prepared Zarr dataset, Train split,
-observation encoder, action representation, and shared frozen DINOv2 feature
-cache. Each preset changes the actor objective and uses one Forward Network.
-The choice of latent sampler is the only difference among the three presets.
+The FB-AW presets use one Forward Network and share the prepared Zarr dataset,
+observation encoder, action representation, and frozen DINOv2 feature cache.
+The random baseline uses the tuned WIS settings. The future-state and episode
+presets use IWIS.
 
 ## Training and analysis
 
@@ -36,6 +36,84 @@ of the recorded action and trajectory. The demonstration-conditioned modes
 associate the latent with states from a demonstration. In each case the same
 latent conditions the FB and actor updates, and its assignment by itself offers
 no guarantee that the recorded action has high advantage.
+
+## Global-aligned latent sampling
+
+The global-mixed preset keeps the specified 150,000-step E08 schedule and WIS
+settings. It conditions 25% of the batch on the current cached Global Task Z
+and the remaining 75% on the existing spherical random latents.
+
+```yaml
+train:
+  latent_sampling:
+    mode: global_mixed
+    global_fraction: 0.25
+    global_refresh_interval: 1000
+```
+
+The sampler draws a full batch of random latents through `model.sample_z()`
+and replaces exactly `floor(batch_size * global_fraction + 0.5)` rows. Ties
+round up. At batch size 128 and fraction 0.25 this assigns 32 global and 96
+random latents. A reproducible stream separate from replay sampling chooses
+the rows uniformly without replacement. All rows are eligible regardless of
+their episode outcome. The same detached batch conditions the FB update and
+the actor update. The fraction accepts values from 0 to 1 inclusive and the
+refresh interval must be a positive integer.
+
+The training cache uses only Train episodes explicitly labeled
+`success: true`. It runs the current online Backward Network on retained
+endpoints, including each retained final observation, in bounded batches.
+Visual training uses the dataset's shared frozen DINOv2 feature cache.
+If \(E_i\) is the set of retained endpoints in successful episode \(i\), the
+sampler computes
+\(b_i = |E_i|^{-1} \sum_{s \in E_i} B(s)\), then
+\(z_{\mathrm{global}}=\operatorname{proj}(\operatorname{mean}_i b_i)\).
+Each episode contributes one unprojected mean, independent of its duration.
+The final projection gives the existing radius \(\sqrt{d_z}\). A missing or
+unusable successful reference set raises an error.
+
+The cache is initialized after normalization and before the first update.
+After each configured number of completed steps, the next update refreshes it.
+Refreshes preserve training modes and RNG state. Checkpoints save the sampler
+configuration, cached direction, successful reference IDs, refresh step and
+duration, cosine drift, and assignment RNG state. Resume restores these values
+and refreshes once when the first resumed update is due. Older checkpoints
+retain their original sampling modes.
+
+Validation recomputes Global Task Z from successful Train episodes using the
+current model. The deterministic action metrics and best-checkpoint criterion
+use the same definitions as the baseline. FB diagnostics use an independently
+seeded mixture around this freshly computed direction without changing the
+training cache. FB diagnostics under different latent distributions estimate
+different conditioned objectives. Compare their values within a fixed latent
+distribution.
+Post-training Task Z construction still uses the selected checkpoint and
+the existing analysis commands.
+
+At the normal training log steps, `latent/global_fraction` reports the observed
+share of assigned rows. `latent/global_cache_refresh_step` reports the completed
+step at which the cached direction was computed. The corresponding
+`latent/global_cache_refresh_time` is elapsed wall time in seconds.
+`latent/global_cache_drift` reports one minus cosine similarity to the previous
+cache and appears after the second refresh. The existing diversity metrics
+describe the whole batch. Repeating Global Z can lower variance and effective
+rank and increase mean pairwise cosine even when the learned representation
+remains diverse.
+
+```bash
+python tools/train_from_zarr.py "$DATASET" \
+  --config configs/fb/fb_aw_global_mixed_offline.yaml \
+  --feature-cache "$DATASET/feature_cache" \
+  --device cuda:0 \
+  --steps 150000 \
+  --batch-size 128 \
+  --validation-interval 5000
+```
+
+The 75/25 ratio and 1,000-step refresh interval are experimental.
+A refresh adds an encoder and Backward Network pass over the successful
+Train references. The mixture's effect on policy performance remains to
+be measured.
 
 ## Forward-Backward representation
 

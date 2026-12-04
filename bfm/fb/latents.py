@@ -175,16 +175,13 @@ def balanced_task(model, episodes):
             'No usable successful reference trajectories'
         )
 
-    mean = torch.stack(
-        [
-            e['embeddings'].mean(0)
-            for e in successful
-        ]
-    ).mean(0, keepdim=True)
+    means = torch.stack([episode['embeddings'].mean(0) for episode in successful])
+    return project_balanced_task(model, means).cpu()
 
-    return model.project_z(
-        mean.to(model.device)
-    ).detach().cpu()
+
+def project_balanced_task(model, episode_means):
+    """Project once after giving each unprojected episode mean equal weight."""
+    return model.project_z(episode_means.mean(0, keepdim=True).to(model.device)).detach()
 
 
 # Additive public name; existing callers and saved method identifiers stay valid.
