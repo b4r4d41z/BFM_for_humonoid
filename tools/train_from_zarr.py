@@ -28,10 +28,23 @@ def main():
     parser.add_argument('--batch-size', type=int)
     parser.add_argument('--feature-batch-size', type=int)
     parser.add_argument('--reference-count', type=int)
+    parser.add_argument('--separate-actor-fusion', action=argparse.BooleanOptionalAction, default=None)
+    parser.add_argument('--mixture-alpha', type=float)
+    parser.add_argument('--aw-warmup-steps', type=int)
+    parser.add_argument('--aw-transition-steps', type=int)
+    parser.add_argument('--latent-mode', choices=['random', 'future_state', 'episode', 'global_mixed'])
     args = parser.parse_args()
     config = args.config or (args.resume.resolve().with_name('config.json') if args.resume else
                              ROOT/'configs/fb/vision_offline.yaml')
     cfg = yaml.safe_load(config.read_text())
+    if args.separate_actor_fusion is not None:
+        cfg.setdefault('model', {})['separate_actor_fusion'] = args.separate_actor_fusion
+    for key, value in [('mixture_alpha', args.mixture_alpha), ('warmup_steps', args.aw_warmup_steps),
+                       ('transition_steps', args.aw_transition_steps)]:
+        if value is not None:
+            cfg.setdefault('train', {}).setdefault('advantage_weighting', {})[key] = value
+    if args.latent_mode is not None:
+        cfg.setdefault('train', {}).setdefault('latent_sampling', {})['mode'] = args.latent_mode
     cache = args.feature_cache or cfg.get('feature_cache')
     if cfg.get('observation_profile') == 'vision_proprio_v1':
         cache = find_cache(args.zarr, cache)

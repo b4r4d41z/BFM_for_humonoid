@@ -30,6 +30,10 @@ class TrainConfig:
         self.advantage_weighting = AdvantageWeightingConfig.parse(self.advantage_weighting)
         if self.actor_objective not in ("fb", "advantage_weighted"):
             raise ValueError("actor_objective must be fb or advantage_weighted")
+        aw = self.advantage_weighting
+        if self.actor_objective != "advantage_weighted" and (
+                aw.mixture_alpha != 1 or aw.warmup_steps or aw.transition_steps or aw.diagnose_uniform_weights):
+            raise ValueError("Hybrid weighting and warm-up require actor_objective=advantage_weighted")
         nonnumeric = {"latent_sampling", "actor_objective", "advantage_weighting"}
         if not all(math.isfinite(value) for key, value in vars(self).items() if key not in nonnumeric):
             raise ValueError("Training configuration must be finite")
@@ -45,12 +49,16 @@ class TrainConfig:
             raise ValueError("advantage_weighted actor objective requires policy_distribution=censored_gaussian")
 
 
-def checked_step(loss, optimizer, parameters, clip):
+def checked_step(loss, optimizer, parameters, clip, *, groups=(), metrics=None):
     params = list(parameters)
     if not torch.isfinite(loss):
         raise FloatingPointError(f"Non-finite FB/actor loss: {loss.detach()}")
     optimizer.zero_grad(set_to_none=True)
     loss.backward()
+    for name, module in groups:
+        if module is not None:
+            norms = [p.grad.detach().norm() for p in module.parameters() if p.grad is not None]
+            metrics[name] = torch.stack(norms).norm() if norms else loss.new_zeros(())
     norm = nn.utils.clip_grad_norm_(params, clip if clip > 0 else float("inf"), error_if_nonfinite=True)
     optimizer.step()
     return norm
@@ -70,8 +78,12 @@ class FBAgent:
             self.target_fusion = copy.deepcopy(self.model.observation_encoder.fusion).requires_grad_(False).eval()
             self.fb_parameters += list(self.model.observation_encoder.fusion.parameters())
         self.fb_optimizer = torch.optim.Adam(self.fb_parameters, lr=train_cfg.learning_rate_fb)
-        self.actor_optimizer = torch.optim.Adam(self.model.actor.parameters(), lr=train_cfg.learning_rate_actor)
+        self.actor_parameters = list(self.model.actor.parameters())
+        if self.model.actor_fusion is not None:
+            self.actor_parameters.extend(self.model.actor_fusion.parameters())
+        self.actor_optimizer = torch.optim.Adam(self.actor_parameters, lr=train_cfg.learning_rate_actor)
         self.step = 0
+        self.clip_counts = {"updates": 0, "fb": 0, "actor": 0}
 
     @torch.no_grad()
     def soft_update(self):
@@ -82,38 +94,51 @@ class FBAgent:
             for p, t in zip(online.parameters(), target.parameters()):
                 t.lerp_(p, self.cfg.tau)
 
-    def update_actor(self, states, z, *, encoded=False, recorded_actions=None):
+    def update_actor(self, states, z, *, encoded=False, recorded_actions=None, actor_states=None, diagnostics=False):
+        m = self.model
         self.fb_optimizer.zero_grad(set_to_none=True)
+        if not encoded:
+            if m.actor_fusion is None:
+                with torch.no_grad():
+                    states = m._states(states)
+            else:
+                prepared = m.prepare_observation(states)
+                with torch.no_grad():
+                    states = m.observation_encoder.fusion(*prepared)
+                actor_states = m.actor_fusion(*prepared)
+        states, z = states.detach(), z.detach()
+        if m.actor_fusion is None:
+            actor_states = states
+        elif actor_states is None:
+            raise ValueError("Separate fusion requires distinct encoded FB and Actor states")
+
+        groups = (("actor/head_gradient_norm", m.actor), ("actor/fusion_gradient_norm", m.actor_fusion)) if diagnostics else ()
         if self.cfg.actor_objective == "advantage_weighted":
             if recorded_actions is None:
                 raise ValueError("Advantage-weighted actor updates require recorded actions")
-            with torch.no_grad():
-                states = states if encoded else self.model._states(states)
             loss, actions, extras = weighted_actor_loss(
-                self.model, states, z, recorded_actions, self.cfg.advantage_weighting
+                m, states, z, recorded_actions, self.cfg.advantage_weighting,
+                actor_states=actor_states, completed_steps=self.step, diagnostics=diagnostics,
             )
-            norm = checked_step(loss, self.actor_optimizer, self.model.actor.parameters(), self.cfg.gradient_clip_norm)
+            norm = checked_step(loss, self.actor_optimizer, self.actor_parameters, self.cfg.gradient_clip_norm,
+                                groups=groups, metrics=extras)
         else:
             extras = {}
-            for p in self.fb_parameters:
-                p.requires_grad_(False)
+            m.forwards.requires_grad_(False)
             try:
-                actor = self.model.act_encoded if encoded else self.model.act
-                forward = self.model.forward_encoded if encoded else self.model.forward_map
-                actions = actor(states, z.detach(), deterministic=False)
-                loss = actor_loss(forward(states, actions, z.detach()), z.detach())
-                norm = checked_step(loss, self.actor_optimizer, self.model.actor.parameters(), self.cfg.gradient_clip_norm)
+                actions = m.act_encoded(actor_states, z, deterministic=False)
+                loss = actor_loss(m.forward_encoded(states, actions, z), z)
+                norm = checked_step(loss, self.actor_optimizer, self.actor_parameters, self.cfg.gradient_clip_norm,
+                                    groups=groups, metrics=extras)
             finally:
-                for p in self.fb_parameters:
-                    p.requires_grad_(True)
-        return {"actor_loss": loss.detach(), "actor_gradient_norm": norm,
-                "actor_action_mean": actions.detach().mean(), "actor_action_std": actions.detach().std(correction=0),
-                "actor_boundary_fraction": (actions.detach().abs() > 0.99).float().mean(), **extras}
+                m.forwards.requires_grad_(True)
+        if actions is not None:
+            extras.update(actor_action_mean=actions.detach().mean(), actor_action_std=actions.detach().std(correction=0),
+                          actor_boundary_fraction=(actions.detach().abs() > 0.99).float().mean())
+        return {"actor_loss": loss.detach(), "actor_gradient_norm": norm, **extras}
 
-    def _fb_batch(self, batch, policy_dt, *, diagnostic_z=None):
+    def _fb_batch(self, batch, policy_dt, *, diagnostic_z=None, diagnostics=False):
         m = self.model
-        # One online encoder shared by t and t+1. Actor updates detach its output;
-        # FB gradients train camera projections/proprio/fusion, never the backbone.
         if self.target_fusion is not None:
             p, features = m.prepare_observation(batch['observation'])
             np_, next_features = m.prepare_observation(batch['next_observation'])
@@ -141,7 +166,8 @@ class FBAgent:
         else:
             z, sources = diagnostic_z, None
         with torch.no_grad():
-            next_action = m.act_encoded(ns, z, deterministic=False)
+            next_actor_state = ns if m.actor_fusion is None else m.actor_fusion(np_, next_features)
+            next_action = m.act_encoded(next_actor_state, z, deterministic=False)
             target_ns = (self.target_fusion(np_, next_features)
                          if self.target_fusion is not None else ns)
             x = torch.cat((target_ns, next_action, z), -1)
@@ -149,31 +175,45 @@ class FBAgent:
             target_b = self.target_B(target_ns)
         f, b = m.forward_encoded(s, a, z), m.backward(ns)
         loss, metrics = fb_loss(f, b, target_f, target_b, discount,
-                               ortho_coef=self.cfg.orthonormalization_coefficient, pessimism=self.cfg.fb_pessimism)
+                               ortho_coef=self.cfg.orthonormalization_coefficient, pessimism=self.cfg.fb_pessimism,
+                               diagnostics=diagnostics)
         return loss, metrics, (s, f, b, z, p, features, sources, a)
 
     @torch.no_grad()
-    def fb_diagnostics(self, batch, *, policy_dt, z=None):
+    def fb_diagnostics(self, batch, *, policy_dt, z=None, sensitivity_z=None):
         if z is None and self.cfg.latent_sampling.mode != "random":
             raise ValueError("Demonstration-conditioned diagnostics require isolated validation latents")
-        loss, metrics, _ = self._fb_batch(batch, policy_dt, diagnostic_z=z)
+        loss, metrics, (s, _, _, z, p, features, _, actions) = self._fb_batch(
+            batch, policy_dt, diagnostic_z=z, diagnostics=True)
+        if sensitivity_z is not None or self.cfg.actor_objective == "advantage_weighted":
+            policy_state = s if self.model.actor_fusion is None else self.model.actor_fusion(p, features)
+        if self.cfg.actor_objective == "advantage_weighted":
+            # Validation runs after the update. Report the alpha just used to train this model.
+            _, _, aw = weighted_actor_loss(self.model, s, z, actions, self.cfg.advantage_weighting,
+                                           actor_states=policy_state, completed_steps=max(0, self.step - 1),
+                                           diagnostics=True)
+            metrics.update(aw)
+        if sensitivity_z is not None:
+            first, second = [self.model.act_encoded(policy_state, task.expand(len(s), -1)) for task in sensitivity_z]
+            metrics["actor/z_action_rms"] = (first - second).square().mean().sqrt()
         return {key: float(value) for key, value in {**metrics, "fb_loss": loss}.items()}
 
     def update(self, batch, *, policy_dt=0.1, latent_metrics=False):
         m = self.model
-        loss, metrics, (s, f, b, z, p, features, sources, a) = self._fb_batch(batch, policy_dt)
-        norm = checked_step(loss, self.fb_optimizer, self.fb_parameters, self.cfg.gradient_clip_norm)
+        loss, metrics, (s, f, b, z, p, features, sources, a) = self._fb_batch(batch, policy_dt, diagnostics=latent_metrics)
+        groups = (("fb/forward_gradient_norm", m.forwards), ("fb/backward_gradient_norm", m.backward),
+                  ("fb/fusion_gradient_norm", m.observation_encoder.fusion if m.observation_encoder else None))
+        norm = checked_step(loss, self.fb_optimizer, self.fb_parameters, self.cfg.gradient_clip_norm,
+                            groups=groups if latent_metrics else (), metrics=metrics)
         metrics.update({"fb_loss": loss, "gradient_norm": norm,
                         "forward_prediction_norm": f.norm(dim=-1).mean(),
                         "backward_embedding_norm": b.norm(dim=-1).mean(), "latent_norm": z.norm(dim=-1).mean()})
-        # F and fusion just changed together. Reuse frozen features, but give the
-        # actor the current observation representation rather than stale h.
+        # Evaluate current Q after the FB update; both encoders reuse the same frozen inputs.
         with torch.no_grad():
-            actor_s = m.observation_encoder.fusion(p, features) if self.target_fusion is not None else s
-        if self.cfg.actor_objective == "advantage_weighted":
-            metrics.update(self.update_actor(actor_s.detach(), z, encoded=True, recorded_actions=a))
-        else:
-            metrics.update(self.update_actor(actor_s.detach(), z, encoded=True))
+            fb_state = m.observation_encoder.fusion(p, features) if self.target_fusion is not None else s
+        actor_state = None if m.actor_fusion is None else m.actor_fusion(p, features)
+        metrics.update(self.update_actor(fb_state, z, encoded=True, recorded_actions=a, actor_states=actor_state,
+                                         diagnostics=latent_metrics))
         self.soft_update()
         if latent_metrics:
             metrics.update(self.latent_sampler.metrics(z, sources))
@@ -181,4 +221,9 @@ class FBAgent:
         result = {k: float(v.detach()) for k, v in metrics.items()}
         if not all(math.isfinite(v) for v in result.values()):
             raise FloatingPointError(f"Non-finite metric at step {self.step}: {result}")
+        self.clip_counts["updates"] += 1
+        for name, key in (("fb", "gradient_norm"), ("actor", "actor_gradient_norm")):
+            self.clip_counts[name] += int(0 < self.cfg.gradient_clip_norm < result[key])
+            if latent_metrics:
+                result[f"{name}/clip_frequency"] = self.clip_counts[name] / self.clip_counts["updates"]
         return result

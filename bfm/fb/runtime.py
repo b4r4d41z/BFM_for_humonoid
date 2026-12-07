@@ -148,7 +148,7 @@ class VisualRuntime:
                 features = dict(zip(cfg.cameras, features.split(1)))
                 proprio = self.model.normalizer(obs['proprio'])
             with timings.stage('fusion_latency_s'):
-                state = encoder.fusion(proprio, features)
+                state = self.model.policy_fusion(proprio, features)
             with timings.stage('policy_head_latency_s'):
                 action = self.model.act_encoded(state, task, deterministic=True)
             if action.shape != (1,26) or not torch.isfinite(action).all() or (action.abs()>1).any():

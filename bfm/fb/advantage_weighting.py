@@ -1,5 +1,6 @@
 """Offline advantage estimates and normalized policy likelihood weights."""
 from collections.abc import Mapping
+from contextlib import nullcontext
 from dataclasses import dataclass
 import math
 
@@ -15,8 +16,20 @@ class AdvantageWeightingConfig:
     policy_samples: int = 8
     weighting: str = "iwis"
     normalize_advantage: bool = False
+    mixture_alpha: float = 1.
+    warmup_steps: int = 0
+    transition_steps: int = 0
+    diagnose_uniform_weights: bool = False
 
     def __post_init__(self):
+        if type(self.mixture_alpha) not in (float, int) or not 0 <= self.mixture_alpha <= 1:
+            raise ValueError("advantage_weighting.mixture_alpha must be finite in [0,1]")
+        if type(self.diagnose_uniform_weights) is not bool:
+            raise ValueError("advantage_weighting.diagnose_uniform_weights must be boolean")
+        for name in ("warmup_steps", "transition_steps"):
+            value = getattr(self, name)
+            if type(value) is not int or value < 0:
+                raise ValueError(f"advantage_weighting.{name} must be a nonnegative integer")
         if (isinstance(self.temperature, bool) or not isinstance(self.temperature, (int, float))
                 or not math.isfinite(self.temperature) or self.temperature <= 0):
             raise ValueError("advantage_weighting.temperature must be finite and positive")
@@ -26,6 +39,14 @@ class AdvantageWeightingConfig:
             raise ValueError("advantage_weighting.weighting must be wis or iwis")
         if type(self.normalize_advantage) is not bool:
             raise ValueError("advantage_weighting.normalize_advantage must be boolean")
+
+    def alpha_for_update(self, completed_steps):
+        if completed_steps < self.warmup_steps:
+            return 0.
+        if self.transition_steps == 0:
+            return self.mixture_alpha
+        ramp_step = completed_steps - self.warmup_steps + 1
+        return self.mixture_alpha * min(ramp_step / self.transition_steps, 1.)
 
     @classmethod
     def parse(cls, value):
@@ -68,10 +89,18 @@ def advantage_weights(advantage, config):
     return logits.softmax(dim=0).to(dtype)
 
 
+def _policy_state(model, fb_states, actor_states):
+    if getattr(model, "actor_fusion", None) is None:
+        return fb_states.detach()
+    if actor_states is None:
+        raise ValueError("Separate fusion requires Actor embeddings for advantage weighting")
+    return actor_states
+
+
 @torch.no_grad()
-def estimate_advantage(model, states, z, actions, policy_samples):
+def estimate_advantage(model, states, z, actions, policy_samples, *, actor_states=None):
     """Score recorded actions and an independent policy sample for each row."""
-    policy_actions = model.actor.sample_n(states, z, policy_samples)
+    policy_actions = model.actor.sample_n(_policy_state(model, states, actor_states), z, policy_samples)
     batch, samples, action_dim = policy_actions.shape
     repeated_z = z.repeat_interleave(samples, dim=0)
     forward = model.forward_encoded(states.repeat_interleave(samples, dim=0),
@@ -81,34 +110,59 @@ def estimate_advantage(model, states, z, actions, policy_samples):
     return q_demo, q_policy, policy_actions
 
 
-def weighted_actor_loss(model, states, z, actions, config):
-    """Differentiate only the recorded-action log likelihood of the actor."""
+def weight_statistics(weights):
+    ess = weights.square().sum().reciprocal()
+    return {"weight_min": weights.min(), "weight_max": weights.max(),
+            "weight_entropy": torch.special.entr(weights).sum(),
+            "effective_sample_size": ess, "effective_sample_fraction": ess / len(weights)}
+
+
+def weighted_actor_loss(model, states, z, actions, config, *, actor_states=None, completed_steps=0, diagnostics=False):
+    """states are FB embeddings. Only the optional policy embedding retains its gradient."""
     states, z = states.detach(), z.detach()
+    policy_state = _policy_state(model, states, actor_states)
     actions = torch.as_tensor(actions, device=states.device, dtype=states.dtype).detach()
     validate_normalized_actions(actions)
+    if len(states) < 2:
+        raise ValueError("Actor weighting requires at least two transitions")
     actions = actions.clamp(-1, 1)
-    q_demo, q_policy, policy_actions = estimate_advantage(model, states, z, actions, config.policy_samples)
-    advantage = q_demo.double() - q_policy.double()
-    weights = advantage_weights(advantage, config)
-    log_prob = model.actor.log_prob(states, z, actions)
-    loss = -(weights * log_prob).sum()
-    with torch.no_grad():
-        ess = weights.square().sum().reciprocal()
-        metrics = {
-            "aw/q_demo_mean": q_demo.double().mean(),
-            "aw/q_policy_mean": q_policy.double().mean(),
-            "aw/advantage_mean": advantage.mean(),
-            "aw/advantage_std": advantage.std(correction=0),
-            "aw/advantage_min": advantage.min(),
-            "aw/advantage_max": advantage.max(),
+    alpha = config.alpha_for_update(completed_steps)
+    log_prob = model.actor.log_prob(policy_state, z, actions)
+    if alpha == 0 or diagnostics:
+        uniform_loss = -log_prob.double().mean()
+    metrics = {}
+    if diagnostics:
+        metrics.update({"aw/mixture_alpha": log_prob.new_tensor(alpha), "aw/uniform_loss": uniform_loss.detach()})
+    policy_actions = None
+    weights = None
+    if alpha > 0 or (diagnostics and config.diagnose_uniform_weights):
+        devices = [states.device] if states.is_cuda else []
+        # Optional diagnostic Monte Carlo draws must not change subsequent training draws.
+        with torch.random.fork_rng(devices=devices) if alpha == 0 else nullcontext():
+            q_demo, q_policy, policy_actions = estimate_advantage(model, states, z, actions, config.policy_samples,
+                                                                 actor_states=policy_state)
+        advantage = q_demo.double() - q_policy.double()
+        weights = advantage_weights(advantage, config)
+        original_stats = weight_statistics(weights)
+        metrics.update({"aw/" + key: value for key, value in original_stats.items()})
+        if diagnostics:
+            metrics["aw/original_loss"] = -(weights * log_prob.detach()).sum()
+        metrics.update({
+            "aw/q_demo_mean": q_demo.double().mean(), "aw/q_policy_mean": q_policy.double().mean(),
+            "aw/advantage_mean": advantage.mean(), "aw/advantage_std": advantage.std(correction=0),
+            "aw/advantage_min": advantage.min(), "aw/advantage_max": advantage.max(),
             "aw/advantage_positive_fraction": (advantage > 0).float().mean(),
-            "aw/weight_min": weights.min(),
-            "aw/weight_max": weights.max(),
-            "aw/weight_entropy": torch.special.entr(weights).sum(),
-            "aw/effective_sample_size": ess,
-            "aw/effective_sample_fraction": ess / len(weights),
-            "aw/log_prob_mean": log_prob.mean(),
-            "aw/actor_loss": loss.detach(),
-            "aw/action_mse": (model.actor.mean(states, z) - actions).square().mean(),
-        }
+        })
+    if alpha == 0:
+        final = torch.full_like(log_prob, 1 / len(states), dtype=torch.float64)
+        loss = uniform_loss
+    else:
+        final = weights if alpha == 1 else (1 - alpha) / len(states) + alpha * weights
+        loss = -(final * log_prob).sum()
+    with torch.no_grad():
+        if diagnostics:
+            final_stats = original_stats if alpha == 1 else weight_statistics(final)
+            metrics.update({"aw/final_" + key: value for key, value in final_stats.items()})
+        metrics.update({"aw/log_prob_mean": log_prob.mean(), "aw/actor_loss": loss.detach(),
+                        "aw/action_mse": (model.actor.mean(policy_state, z) - actions).square().mean()})
     return loss, policy_actions, metrics

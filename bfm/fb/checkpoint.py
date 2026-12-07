@@ -36,7 +36,7 @@ def save_checkpoint(path, agent, replay, dataset, reference_states, reference_in
         "model_config": asdict(agent.model.cfg), "train_config": asdict(agent.cfg),
         "model": agent.model.state_dict(), "target_F": agent.target_F.state_dict(), "target_B": agent.target_B.state_dict(),
         "fb_optimizer": agent.fb_optimizer.state_dict(), "actor_optimizer": agent.actor_optimizer.state_dict(),
-        "step": agent.step, "rng": rng_state(), "replay_rng": replay.state_dict(),
+        "step": agent.step, "clip_counts": dict(agent.clip_counts), "rng": rng_state(), "replay_rng": replay.state_dict(),
         "contract": dataset.contract.to_dict(), "state_fields": getattr(dataset, "state_fields", list(STATE_FIELDS)),
         "dataset_fingerprint": dataset.fingerprint, "training_episode_ids": dataset.ids,
         "dataset_manifest": dataset.manifest, "run_config": run_config,
@@ -167,6 +167,13 @@ def resume_agent(payload, agent, replay, dataset):
     agent.fb_optimizer.load_state_dict(payload["fb_optimizer"])
     agent.actor_optimizer.load_state_dict(payload["actor_optimizer"])
     agent.step = payload["step"]
+    # Older checkpoints did not measure clipping. Count from the first measured update.
+    counts = payload.get("clip_counts", dict.fromkeys(agent.clip_counts, 0))
+    if (not isinstance(counts, dict) or counts.keys() != agent.clip_counts.keys()
+            or any(type(n) is not int or n < 0 for n in counts.values())
+            or not max(counts["fb"], counts["actor"]) <= counts["updates"] <= agent.step):
+        raise ValueError("Invalid gradient clipping counts in checkpoint")
+    agent.clip_counts = dict(counts)
     if agent.latent_sampler.replay is None:
         agent.latent_sampler.bind(replay, seed=payload["run_config"].get("seed", 0))
     agent.latent_sampler.load_state_dict(payload.get("latent_sampler"), step=agent.step)

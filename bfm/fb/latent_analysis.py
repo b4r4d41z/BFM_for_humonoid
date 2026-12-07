@@ -190,7 +190,7 @@ def compare_actions(runtime, artifact, output, episode_id=None, timesteps=None, 
     for step in sorted(set(steps)):
         obs={'proprio':proprioception(root.attrs['joint_names'],root['obs/joint_position'][step],root['obs/joint_velocity'][step]),
              **{c:root['obs/images/'+c][step] for c in CAMERAS}}
-        h=runtime.model.encode_observation(runtime.observation(obs))
+        h=runtime.model.encode_actor_state(runtime.observation(obs))
         actions=[]
         for latent in [g[0],*[z[ids.index(i)] for i in selected]]:
             task=runtime.task(latent)

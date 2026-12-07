@@ -28,7 +28,7 @@ def q_values(forwards, z):
     return values[0] if len(values) == 1 else torch.minimum(values[0], values[1])
 
 
-def fb_loss(forwards, backwards, target_forwards, target_backwards, discount, *, ortho_coef=1., pessimism=0.):
+def fb_loss(forwards, backwards, target_forwards, target_backwards, discount, *, ortho_coef=1., pessimism=0., diagnostics=False):
     if (backwards.ndim != 2 or len(backwards) < 2 or forwards.ndim != 3
             or forwards.shape[0] not in (1, 2) or forwards.shape[1:] != backwards.shape
             or target_forwards.shape != forwards.shape or target_backwards.shape != backwards.shape
@@ -51,10 +51,30 @@ def fb_loss(forwards, backwards, target_forwards, target_backwards, discount, *,
     gram = backwards @ backwards.T
     orthogonality = 0.5 * gram[off].square().mean() - gram.diag().mean()
     td = off_diagonal + diagonal
-    return td + ortho_coef * orthogonality, {
+    metrics = {
         "fb_td_loss": td, "fb_off_diagonal_loss": off_diagonal,
         "fb_diagonal_loss": diagonal, "backward_orthogonality_loss": orthogonality,
     }
+    if diagnostics:
+        with torch.no_grad():
+            prediction_rms = matrices.double().square().mean().sqrt()
+            target_rms = bootstrap.double().square().mean().sqrt()
+            residual_rms = residual.double().square().mean().sqrt()
+            embeddings = backwards.double()
+            moment = embeddings.T @ embeddings / n
+            eigen = torch.linalg.eigvalsh(moment).clamp_min(0)
+            mass = eigen.sum()
+            spectrum = eigen / mass.clamp_min(torch.finfo(mass.dtype).tiny)
+            identity = torch.eye(len(eigen), device=moment.device, dtype=moment.dtype)
+            metrics.update({
+                "fb/prediction_rms": prediction_rms, "fb/td_target_rms": target_rms,
+                "fb/td_residual_rms": residual_rms, "fb/relative_td_residual": residual_rms / target_rms.clamp_min(1e-8),
+                "backward/moment_eigen_min": eigen.min(), "backward/moment_eigen_max": eigen.max(),
+                "backward/moment_eigen_mean": eigen.mean(),
+                "backward/moment_identity_rms": (moment - identity).square().mean().sqrt(),
+                "backward/effective_rank": torch.where(mass > 0, torch.special.entr(spectrum).sum().exp(), 0.),
+            })
+    return td + ortho_coef * orthogonality, metrics
 
 
 def actor_loss(forwards, z):

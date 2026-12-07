@@ -69,8 +69,22 @@ class PeriodicValidation:
             rows = self.indices if config.mode == 'random' else self.conditioned_indices
             diagnostic_z = validation_latents(model, config, self.replay, rows, episodes,
                                               seed=42, global_z=z)
+            # Fixed validation observations, two Train-derived tasks. Skip a degenerate pair.
+            means = torch.stack([episode['embeddings'].mean(0) for episode in episodes]).to(model.device)
+            indices = torch.where(means.norm(dim=-1) >= 1e-8)[0]
+            usable = means[indices]
+            pair = None
+            if len(usable) > 1:
+                directions = model.project_z(usable)
+                global_z = z.to(model.device)
+                cosine = torch.nn.functional.cosine_similarity(directions, global_z, dim=-1)
+                farthest = cosine.argmin()
+                if cosine[farthest] < 1 - 1e-6:
+                    pair = (global_z, directions[farthest])
+                    result['sensitivity_train_episode_id'] = episodes[int(indices[farthest])]['episode_id']
+                    result['actor/z_pair_cosine'] = float(cosine[farthest])
             diagnostic = agent.fb_diagnostics(self.replay.transitions(rows),
-                                              policy_dt=self.training.contract.policy_dt, z=diagnostic_z)
+                                              policy_dt=self.training.contract.policy_dt, z=diagnostic_z, sensitivity_z=pair)
             if not all(np.isfinite(value) for value in diagnostic.values()):
                 raise FloatingPointError('Nonfinite validation FB diagnostics')
             return {'step': agent.step, 'subset': 'validation', 'reference_episode_ids': self.references,

@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field, asdict
+import copy
 import math
 
 import torch
@@ -21,8 +22,13 @@ class ModelConfig:
     vision: dict = field(default_factory=dict)
     num_forward_networks: int = 2
     policy_distribution: str = "legacy"
+    separate_actor_fusion: bool = False
 
     def __post_init__(self):
+        if type(self.separate_actor_fusion) is not bool:
+            raise ValueError("separate_actor_fusion must be boolean")
+        if self.separate_actor_fusion and self.observation_profile != "vision_proprio_v1":
+            raise ValueError("Separate Actor fusion requires vision_proprio_v1")
         if self.observation_profile not in ('task56', 'vision_proprio_v1'):
             raise ValueError('Unknown observation_profile')
         if self.observation_profile == 'task56' and self.vision:
@@ -42,10 +48,14 @@ class FBModel(nn.Module):
         super().__init__()
         self.cfg = cfg
         self.observation_encoder = None
+        self.actor_fusion = None
         if cfg.observation_profile == 'vision_proprio_v1':
             from .observation import ObservationEncoder
             from bfm.contracts.vision import PROPRIO_DIM
             self.observation_encoder = ObservationEncoder(cfg.vision, initialize_pretrained=initialize_pretrained)
+            if cfg.separate_actor_fusion:
+                # Identical initialization and no additional random draws for the ablation.
+                self.actor_fusion = copy.deepcopy(self.observation_encoder.fusion)
             cfg.vision = asdict(self.observation_encoder.cfg)
             if cfg.state_dim != self.observation_encoder.cfg.embedding_dim:
                 raise ValueError('Visual state_dim must equal observation embedding dimension')
@@ -76,6 +86,15 @@ class FBModel(nn.Module):
     def encode_observation(self, observation, *, fusion=None):
         proprio, features = self.prepare_observation(observation)
         return (self.observation_encoder.fusion if fusion is None else fusion)(proprio, features)
+
+    @property
+    def policy_fusion(self):
+        return self.observation_encoder.fusion if self.actor_fusion is None else self.actor_fusion
+
+    def encode_actor_state(self, observation):
+        if self.observation_encoder is None:
+            return self._states(observation)
+        return self.encode_observation(observation, fusion=self.policy_fusion)
 
     def prepare_observation(self, observation):
         cameras = self.observation_encoder.cfg.cameras
@@ -124,7 +143,7 @@ class FBModel(nn.Module):
         return self.project_z(torch.randn(batch_size, self.cfg.latent_dim, device=self.device))
 
     def act(self, states, z, deterministic=True):
-        x = self._states(states)
+        x = self.encode_actor_state(states)
         return self.act_encoded(x, z, deterministic)
 
     def act_encoded(self, x, z, deterministic=True):

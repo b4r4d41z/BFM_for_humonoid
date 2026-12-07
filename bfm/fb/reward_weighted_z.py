@@ -210,7 +210,7 @@ def compare_tasks(runtime, baseline, weighted, clusters, output, *, timesteps=No
         else:
             index = replay.dataset.ids.index(source['episode_id'])
             obs = replay.observations([replay.dataset.image_rows.index((index, step))])
-        h = runtime.model.encode_observation(obs)
+        h = runtime.model.encode_actor_state(obs)
         actions = [runtime.model.act_encoded(h,runtime.task(t),deterministic=True)[0].cpu().numpy() for t in tasks]
         for name,a in zip(names,actions):
             if a.shape!=(26,) or not np.isfinite(a).all() or (np.abs(a)>1).any():raise ValueError('Invalid deterministic 26D action')
