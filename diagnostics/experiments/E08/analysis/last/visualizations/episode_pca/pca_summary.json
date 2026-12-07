@@ -1,0 +1,11 @@
+{
+  "pc1_explained_variance_ratio": 0.22062247930412504,
+  "pc2_explained_variance_ratio": 0.11839504417543513,
+  "pc1_pc2_cumulative": 0.33901752347956016,
+  "variance_defined": true,
+  "fit": "episode_z only",
+  "checkpoint_sha256": "daf53c107b996aa2b9c24290dab6855ef839c1286ccd98eff9f9bec774f373ca",
+  "analysis_sha256": "98a7dcdaa8127ec62e8c461cac115447733fd3cd4d9915b0ee708b91293f2aa6",
+  "cluster_summary_sha256": "a1c11de21fb069eefb3c24899c8757ac6869c87fc3f0ea95fb1b6b25893fc9b5",
+  "note": "PCA is a 2D projection, not evidence for cluster structure or optimal k."
+}

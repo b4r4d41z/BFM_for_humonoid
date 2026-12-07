@@ -1,0 +1,68 @@
+{
+  "checkpoint_sha256": "daf53c107b996aa2b9c24290dab6855ef839c1286ccd98eff9f9bec774f373ca",
+  "analysis_sha256": "98a7dcdaa8127ec62e8c461cac115447733fd3cd4d9915b0ee708b91293f2aa6",
+  "observation_episode_id": "00813eb66ed64daeb7caf8c02ca2696b",
+  "timesteps": [
+    0,
+    51,
+    102
+  ],
+  "selected_z_ids": [
+    "3c7298fa1ab64c7dabbd114972ab31fc",
+    "493a2a11bd364d2496cbfd8570dfe5cd",
+    "72884ec215bb47cea23648d9df5cb116"
+  ],
+  "selection": "nearest, median-rank, farthest by cosine distance; ties by episode ID",
+  "normalized_difference": {
+    "l2": {
+      "min": 0.02930372435518619,
+      "mean": 0.09123614998875185,
+      "median": 0.07348676364284977,
+      "max": 0.30565037274991497,
+      "std": 0.08064876973001808
+    },
+    "mae": {
+      "min": 0.0026293508171175537,
+      "mean": 0.009574678735449337,
+      "median": 0.006931211226261579,
+      "max": 0.029810037965384815,
+      "std": 0.007883119039590915
+    },
+    "max_abs": {
+      "min": 0.021739264950156212,
+      "mean": 0.05968808527621958,
+      "median": 0.0326535589993,
+      "max": 0.19491012394428253,
+      "std": 0.05256244600056702
+    },
+    "left_arm_mae": {
+      "min": 0.0036165990999766757,
+      "mean": 0.010289479109887329,
+      "median": 0.010048634239605494,
+      "max": 0.015155651739665441,
+      "std": 0.0032228111873985332
+    },
+    "left_hand_mae": {
+      "min": 8.145968119303385e-07,
+      "mean": 0.017231840571319615,
+      "median": 5.480647087097168e-05,
+      "max": 0.10387598350644112,
+      "std": 0.032641320024361264
+    },
+    "right_arm_mae": {
+      "min": 0.004285138100385666,
+      "mean": 0.010389283535972476,
+      "median": 0.008905192770596062,
+      "max": 0.024151832929679325,
+      "std": 0.0057420226817591425
+    },
+    "right_hand_mae": {
+      "min": 2.4437904357910156e-06,
+      "mean": 0.00013321086212440776,
+      "median": 1.8914540608723957e-05,
+      "max": 0.0006979902585347494,
+      "std": 0.00021676558869026434
+    }
+  },
+  "note": "Deterministic actions on selected retained observations; sensitivity does not establish rollout quality or causality."
+}

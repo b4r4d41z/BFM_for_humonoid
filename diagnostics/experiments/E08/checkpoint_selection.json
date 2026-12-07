@@ -1,0 +1,7 @@
+{
+  "selection_metric": "normalized_action_mse",
+  "validation_interval": 5000,
+  "validation_fingerprint": "fd0dc774520a0447f5fc0589bc23907e36fffafc596f364da7df83e873eada6e",
+  "best_validation_score": 0.011875027532151411,
+  "best_training_step": 75000
+}

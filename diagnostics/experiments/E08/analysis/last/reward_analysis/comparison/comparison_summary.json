@@ -1,0 +1,1236 @@
+{
+  "checkpoint_sha256": "daf53c107b996aa2b9c24290dab6855ef839c1286ccd98eff9f9bec774f373ca",
+  "methods": [
+    "EpisodeBalancedZ",
+    "RewardWeightedZ",
+    "ClusterZ_0",
+    "ClusterZ_1",
+    "ClusterZ_2"
+  ],
+  "norms": [
+    5.656854715832673,
+    5.656854367715872,
+    5.6568542108669435,
+    5.6568542821217305,
+    5.6568544256732745
+  ],
+  "cosine_similarity": [
+    [
+      0.9999999999999997,
+      0.6044793317466972,
+      0.7536208212721952,
+      0.6898107373983805,
+      0.5628145752073938
+    ],
+    [
+      0.6044793317466972,
+      1.0,
+      0.4964380525301398,
+      0.3670392630009465,
+      0.3605833693101905
+    ],
+    [
+      0.7536208212721952,
+      0.4964380525301398,
+      0.9999999999999998,
+      0.08994164816278442,
+      0.38004934119360784
+    ],
+    [
+      0.6898107373983805,
+      0.3670392630009465,
+      0.08994164816278442,
+      1.0,
+      0.17635189441395957
+    ],
+    [
+      0.5628145752073938,
+      0.3605833693101905,
+      0.38004934119360784,
+      0.17635189441395957,
+      1.0
+    ]
+  ],
+  "artifacts": [
+    {
+      "path": "/workspace/BFM_for_humonoid/runs/fb/zarr/d6fb431ac91a448f9a4d2bcb2646f58f/analysis/last/task_z/task_z.pt",
+      "sha256": "d6a3108eddaf34f4c8cd62521614372c1600a6bae4d92b2968418f88e6fd1705",
+      "method": "episode_balanced_full_trajectory_B_v1",
+      "episodes": 86,
+      "states": 9482,
+      "reward_diagnostics": null
+    },
+    {
+      "path": "/workspace/BFM_for_humonoid/runs/fb/zarr/d6fb431ac91a448f9a4d2bcb2646f58f/analysis/last/reward_analysis/reward_weighted_task_z.pt",
+      "sha256": "337f20f7af8f13adfc4a184d849b93e03f65c57e447036551e2d572f885e653a",
+      "method": "reward_weighted_z_v1",
+      "episodes": 86,
+      "states": 9482,
+      "reward_diagnostics": {
+        "beta": 1.0,
+        "episodes": 86,
+        "states": 9482,
+        "reward_scale": 0.859509857615366,
+        "rewards": {
+          "min": 0.006850755160476331,
+          "mean": 0.13057608928497078,
+          "median": 0.03999634025916405,
+          "max": 0.859509857615366,
+          "std": 0.20034754928778187
+        },
+        "per_episode": [
+          {
+            "episode_id": "00813eb66ed64daeb7caf8c02ca2696b",
+            "states": 104,
+            "rewards": {
+              "min": 0.021914805173641715,
+              "mean": 0.12971149330830664,
+              "median": 0.03634299383265579,
+              "max": 0.5524273326863333,
+              "std": 0.15547614246190744
+            },
+            "constant": false,
+            "effective_weighted_states": 101.04093983311047
+          },
+          {
+            "episode_id": "01ad7f45e21c4a5da5325273ec78f930",
+            "states": 98,
+            "rewards": {
+              "min": 0.021906598545882474,
+              "mean": 0.10805492502822404,
+              "median": 0.03991637399723449,
+              "max": 0.6392784129012765,
+              "std": 0.17674624406951756
+            },
+            "constant": false,
+            "effective_weighted_states": 93.67436844227484
+          },
+          {
+            "episode_id": "02bdd008813944aab70d83d2226b5d58",
+            "states": 108,
+            "rewards": {
+              "min": 0.026688401499310045,
+              "mean": 0.10903408322487977,
+              "median": 0.03774690681907614,
+              "max": 0.5771649462391675,
+              "std": 0.16454726122054608
+            },
+            "constant": false,
+            "effective_weighted_states": 103.98081008369749
+          },
+          {
+            "episode_id": "0b73ccb3a0334c5799bb120a09a9eb9c",
+            "states": 125,
+            "rewards": {
+              "min": 0.018211614775189205,
+              "mean": 0.22724889959007602,
+              "median": 0.05086176069144881,
+              "max": 0.775756895172865,
+              "std": 0.3109211822251373
+            },
+            "constant": false,
+            "effective_weighted_states": 110.82090180948154
+          },
+          {
+            "episode_id": "0f6836b0424a481a8861e4d2b040805b",
+            "states": 167,
+            "rewards": {
+              "min": 0.012624671999713887,
+              "mean": 0.07958291623005993,
+              "median": 0.0209727702616656,
+              "max": 0.5905602954639683,
+              "std": 0.1642518548379718
+            },
+            "constant": false,
+            "effective_weighted_states": 160.33061929404818
+          },
+          {
+            "episode_id": "112eeabf49b14d388e28702d89287ba6",
+            "states": 116,
+            "rewards": {
+              "min": 0.03928450594540282,
+              "mean": 0.11508940298478477,
+              "median": 0.06304244897163597,
+              "max": 0.4775484080678856,
+              "std": 0.09559183865941623
+            },
+            "constant": false,
+            "effective_weighted_states": 114.78860796049194
+          },
+          {
+            "episode_id": "11ee5a286d8b468cac5cd89eb6ba9e8a",
+            "states": 97,
+            "rewards": {
+              "min": 0.015603020843336177,
+              "mean": 0.13648402642592034,
+              "median": 0.05079435994257464,
+              "max": 0.5820654840386719,
+              "std": 0.1895539974449948
+            },
+            "constant": false,
+            "effective_weighted_states": 92.55361498818303
+          },
+          {
+            "episode_id": "123958af0f154f9b84f1873601790508",
+            "states": 85,
+            "rewards": {
+              "min": 0.03019201183387461,
+              "mean": 0.15183611128528202,
+              "median": 0.03939029631715372,
+              "max": 0.5802650478382151,
+              "std": 0.2071108640276136
+            },
+            "constant": false,
+            "effective_weighted_states": 80.47196359902948
+          },
+          {
+            "episode_id": "1653ce6e51be4a558c125fd4434285e4",
+            "states": 97,
+            "rewards": {
+              "min": 0.0282286799168427,
+              "mean": 0.11644463464267926,
+              "median": 0.033228064916870546,
+              "max": 0.5341967430835662,
+              "std": 0.16369695121014965
+            },
+            "constant": false,
+            "effective_weighted_states": 93.67383145315704
+          },
+          {
+            "episode_id": "1c15edbeead7489584e9d1e4ad23600d",
+            "states": 99,
+            "rewards": {
+              "min": 0.02009037755252471,
+              "mean": 0.11633996102011449,
+              "median": 0.029747539337306585,
+              "max": 0.6510120961394038,
+              "std": 0.1834275088486587
+            },
+            "constant": false,
+            "effective_weighted_states": 94.54446270347795
+          },
+          {
+            "episode_id": "1dcbba9f73bd4ff8901a79a17b2d0040",
+            "states": 108,
+            "rewards": {
+              "min": 0.011688970998488509,
+              "mean": 0.09369663595899001,
+              "median": 0.01707610377691929,
+              "max": 0.5506394910123626,
+              "std": 0.16885364756171253
+            },
+            "constant": false,
+            "effective_weighted_states": 103.84289032155807
+          },
+          {
+            "episode_id": "20349a871cb140b59af0027f1b2033b3",
+            "states": 116,
+            "rewards": {
+              "min": 0.020194433970824346,
+              "mean": 0.1517994672996968,
+              "median": 0.03854231727894928,
+              "max": 0.6913516775333657,
+              "std": 0.2265693780603306
+            },
+            "constant": false,
+            "effective_weighted_states": 108.19833240489646
+          },
+          {
+            "episode_id": "213e51005c5d45a0b861c2f8b005b132",
+            "states": 90,
+            "rewards": {
+              "min": 0.025197623853100388,
+              "mean": 0.12492594523509575,
+              "median": 0.043200910378498276,
+              "max": 0.6521719029439507,
+              "std": 0.19590498620474897
+            },
+            "constant": false,
+            "effective_weighted_states": 85.10627878557209
+          },
+          {
+            "episode_id": "214f5dc7247843ae960ceb31504138f7",
+            "states": 123,
+            "rewards": {
+              "min": 0.020697264337451077,
+              "mean": 0.1520838285006626,
+              "median": 0.03143632180927507,
+              "max": 0.7579861422608021,
+              "std": 0.2436574726173924
+            },
+            "constant": false,
+            "effective_weighted_states": 112.56341268316065
+          },
+          {
+            "episode_id": "27de5a46edf14a8dbdf98c99706aed0b",
+            "states": 103,
+            "rewards": {
+              "min": 0.017784737922769852,
+              "mean": 0.1551443178567213,
+              "median": 0.036266924346784385,
+              "max": 0.7933721009059049,
+              "std": 0.24229463110700908
+            },
+            "constant": false,
+            "effective_weighted_states": 95.11015473257116
+          },
+          {
+            "episode_id": "3115793620b54a6fb939cfbe24de0341",
+            "states": 136,
+            "rewards": {
+              "min": 0.025453018232390753,
+              "mean": 0.16228562559690338,
+              "median": 0.03520450170413583,
+              "max": 0.6920436073395135,
+              "std": 0.24497836616044297
+            },
+            "constant": false,
+            "effective_weighted_states": 125.1453357274085
+          },
+          {
+            "episode_id": "34193aedb6b9402c9ccf88fc1b05d55e",
+            "states": 93,
+            "rewards": {
+              "min": 0.023761551096799772,
+              "mean": 0.12961037277516038,
+              "median": 0.044464269784315766,
+              "max": 0.7446248095763834,
+              "std": 0.2101835200079474
+            },
+            "constant": false,
+            "effective_weighted_states": 86.8971824855677
+          },
+          {
+            "episode_id": "3615c7b0d6064dee9a4f187593e16ffc",
+            "states": 71,
+            "rewards": {
+              "min": 0.017436758084025457,
+              "mean": 0.11267820733467544,
+              "median": 0.04303367485616843,
+              "max": 0.48597907542175117,
+              "std": 0.1481035162846127
+            },
+            "constant": false,
+            "effective_weighted_states": 69.04274138095765
+          },
+          {
+            "episode_id": "3ae5ad210bc54b36be9bd801a9b871b0",
+            "states": 108,
+            "rewards": {
+              "min": 0.020380786747616404,
+              "mean": 0.12706591747516405,
+              "median": 0.03428295791515332,
+              "max": 0.5688333009328707,
+              "std": 0.1879702215353217
+            },
+            "constant": false,
+            "effective_weighted_states": 103.12358067283736
+          },
+          {
+            "episode_id": "3c7298fa1ab64c7dabbd114972ab31fc",
+            "states": 92,
+            "rewards": {
+              "min": 0.02448935204681236,
+              "mean": 0.12317294387752954,
+              "median": 0.03180019609853998,
+              "max": 0.5242317958617111,
+              "std": 0.18257442121439602
+            },
+            "constant": false,
+            "effective_weighted_states": 88.09657270233679
+          },
+          {
+            "episode_id": "3ce48818a1e24f0a810ac1470704893e",
+            "states": 128,
+            "rewards": {
+              "min": 0.024796713825508132,
+              "mean": 0.11880829045895189,
+              "median": 0.03770482343924664,
+              "max": 0.4353645848458117,
+              "std": 0.1516171821392772
+            },
+            "constant": false,
+            "effective_weighted_states": 124.50734463821681
+          },
+          {
+            "episode_id": "41188feb851049e5a2fda2c513e68ae9",
+            "states": 98,
+            "rewards": {
+              "min": 0.014433918591571365,
+              "mean": 0.14414909852192848,
+              "median": 0.03794864838353065,
+              "max": 0.7494225008110063,
+              "std": 0.24428687160992843
+            },
+            "constant": false,
+            "effective_weighted_states": 89.59822762127789
+          },
+          {
+            "episode_id": "45eb4f64bb3a4da5a719b9af03aeaeb7",
+            "states": 90,
+            "rewards": {
+              "min": 0.00963801822526321,
+              "mean": 0.12668154631535858,
+              "median": 0.030052255205796605,
+              "max": 0.7491380226711152,
+              "std": 0.23504492018638973
+            },
+            "constant": false,
+            "effective_weighted_states": 82.59528809740677
+          },
+          {
+            "episode_id": "493a2a11bd364d2496cbfd8570dfe5cd",
+            "states": 110,
+            "rewards": {
+              "min": 0.016911740590359464,
+              "mean": 0.1463606302665244,
+              "median": 0.047971760500682956,
+              "max": 0.44903005365595594,
+              "std": 0.16552787742181507
+            },
+            "constant": false,
+            "effective_weighted_states": 106.66667472159693
+          },
+          {
+            "episode_id": "4a9ee84968394426a3b9c6ebdcf02e7d",
+            "states": 103,
+            "rewards": {
+              "min": 0.007707683644160238,
+              "mean": 0.16768368883276732,
+              "median": 0.030970428307332005,
+              "max": 0.6218542639479052,
+              "std": 0.24176497436529393
+            },
+            "constant": false,
+            "effective_weighted_states": 95.74341974574119
+          },
+          {
+            "episode_id": "4bb2f5cd5be445689e5ff18cf3b7b444",
+            "states": 122,
+            "rewards": {
+              "min": 0.010051925170221783,
+              "mean": 0.10902324673201225,
+              "median": 0.02442211638606546,
+              "max": 0.5486539476047015,
+              "std": 0.1732480296492157
+            },
+            "constant": false,
+            "effective_weighted_states": 117.31011237520086
+          },
+          {
+            "episode_id": "4ce574d5259d4dd6974ea6cc9ba1087d",
+            "states": 92,
+            "rewards": {
+              "min": 0.039788694504387295,
+              "mean": 0.12816996794713748,
+              "median": 0.04965360027405015,
+              "max": 0.529225316718228,
+              "std": 0.16244138722890059
+            },
+            "constant": false,
+            "effective_weighted_states": 88.82961474410811
+          },
+          {
+            "episode_id": "50f6d36dc24942c3865ef5bf6e95385f",
+            "states": 93,
+            "rewards": {
+              "min": 0.012053061390606776,
+              "mean": 0.09160155788579706,
+              "median": 0.02367795509648819,
+              "max": 0.550123503068805,
+              "std": 0.14223483835116948
+            },
+            "constant": false,
+            "effective_weighted_states": 90.64569369531195
+          },
+          {
+            "episode_id": "51ac2042d2c340c7b4f1ae36a9efd696",
+            "states": 136,
+            "rewards": {
+              "min": 0.010010146836675164,
+              "mean": 0.09114246082618456,
+              "median": 0.042772347716707605,
+              "max": 0.3383393607659472,
+              "std": 0.10545321190773155
+            },
+            "constant": false,
+            "effective_weighted_states": 134.31853123020252
+          },
+          {
+            "episode_id": "5354de67543d484bab510453f593b271",
+            "states": 118,
+            "rewards": {
+              "min": 0.018012950055639264,
+              "mean": 0.17087650907360227,
+              "median": 0.028963622779477106,
+              "max": 0.7433949771083503,
+              "std": 0.2612175928117408
+            },
+            "constant": false,
+            "effective_weighted_states": 107.49486127373936
+          },
+          {
+            "episode_id": "54607c0a550747c1ad204b0fb3cd57c3",
+            "states": 116,
+            "rewards": {
+              "min": 0.04071288490920928,
+              "mean": 0.14642448689743165,
+              "median": 0.053236842486463674,
+              "max": 0.4613128721101621,
+              "std": 0.15981575281041724
+            },
+            "constant": false,
+            "effective_weighted_states": 112.49410196663945
+          },
+          {
+            "episode_id": "54ecb3742ce24456871512209fe4bbde",
+            "states": 107,
+            "rewards": {
+              "min": 0.03772875585385382,
+              "mean": 0.10868524604080243,
+              "median": 0.054855606413748065,
+              "max": 0.3299367570116898,
+              "std": 0.09932704744473055
+            },
+            "constant": false,
+            "effective_weighted_states": 105.80507528241607
+          },
+          {
+            "episode_id": "56fe4822f8ef4d6aa08570af6a2af5ce",
+            "states": 121,
+            "rewards": {
+              "min": 0.016650068925588905,
+              "mean": 0.14590630428376808,
+              "median": 0.034449482025680545,
+              "max": 0.6690621210961295,
+              "std": 0.22573657290707067
+            },
+            "constant": false,
+            "effective_weighted_states": 112.80834432354933
+          },
+          {
+            "episode_id": "61fee444042c4455921daaf16908dcb3",
+            "states": 99,
+            "rewards": {
+              "min": 0.037694283020198706,
+              "mean": 0.09761460684767317,
+              "median": 0.04551739342455183,
+              "max": 0.5153255804214661,
+              "std": 0.09989045519783223
+            },
+            "constant": false,
+            "effective_weighted_states": 97.79280986944971
+          },
+          {
+            "episode_id": "6614ada3dae5431fa741766829929720",
+            "states": 154,
+            "rewards": {
+              "min": 0.027890614374409022,
+              "mean": 0.14201929351916684,
+              "median": 0.0517808448971505,
+              "max": 0.8044220488130148,
+              "std": 0.2316201802937382
+            },
+            "constant": false,
+            "effective_weighted_states": 141.32523526542718
+          },
+          {
+            "episode_id": "68f513413af54a8ba6f83aacc54cecbd",
+            "states": 94,
+            "rewards": {
+              "min": 0.01143183205893552,
+              "mean": 0.1187674378363965,
+              "median": 0.02154224381824534,
+              "max": 0.5438048022890525,
+              "std": 0.18301894623239182
+            },
+            "constant": false,
+            "effective_weighted_states": 90.12707814991083
+          },
+          {
+            "episode_id": "69a86f38ad6a4173ba0005e296f35b99",
+            "states": 88,
+            "rewards": {
+              "min": 0.023753510868748773,
+              "mean": 0.12092335781955113,
+              "median": 0.0335196895580814,
+              "max": 0.6186555295946066,
+              "std": 0.18770765330855313
+            },
+            "constant": false,
+            "effective_weighted_states": 83.80909804811975
+          },
+          {
+            "episode_id": "6b13721da51e498c95134f837481370e",
+            "states": 102,
+            "rewards": {
+              "min": 0.014167547832421011,
+              "mean": 0.1431795774631218,
+              "median": 0.03338093429182995,
+              "max": 0.7404905131500796,
+              "std": 0.24178063419524926
+            },
+            "constant": false,
+            "effective_weighted_states": 93.58778309890063
+          },
+          {
+            "episode_id": "6d91aae55ae745a89a18894f8a4824a2",
+            "states": 85,
+            "rewards": {
+              "min": 0.00962737980835964,
+              "mean": 0.13142245301361632,
+              "median": 0.02730258881797083,
+              "max": 0.732331277513614,
+              "std": 0.23902813858717117
+            },
+            "constant": false,
+            "effective_weighted_states": 78.21789134402644
+          },
+          {
+            "episode_id": "72884ec215bb47cea23648d9df5cb116",
+            "states": 189,
+            "rewards": {
+              "min": 0.017625608712985127,
+              "mean": 0.10135139027996425,
+              "median": 0.06414756978381998,
+              "max": 0.46455955791472664,
+              "std": 0.13138229268850757
+            },
+            "constant": false,
+            "effective_weighted_states": 184.84604430397835
+          },
+          {
+            "episode_id": "73a19e20565946c69131e5bad37b5feb",
+            "states": 114,
+            "rewards": {
+              "min": 0.022831731599486996,
+              "mean": 0.11891822822258521,
+              "median": 0.04799489632369661,
+              "max": 0.5810107492165018,
+              "std": 0.1576614248245722
+            },
+            "constant": false,
+            "effective_weighted_states": 110.38050290199753
+          },
+          {
+            "episode_id": "79bc039d3f7b4c41a2edda64f269ce1b",
+            "states": 91,
+            "rewards": {
+              "min": 0.019898961033646505,
+              "mean": 0.12101938445889494,
+              "median": 0.03447464901912774,
+              "max": 0.6849353281994679,
+              "std": 0.21308768385756452
+            },
+            "constant": false,
+            "effective_weighted_states": 85.04535554419044
+          },
+          {
+            "episode_id": "7b12e7d57d9e4407aeff80eb02a6cfbf",
+            "states": 103,
+            "rewards": {
+              "min": 0.03399733554183172,
+              "mean": 0.13085145027506345,
+              "median": 0.04099046794177306,
+              "max": 0.7420770233858023,
+              "std": 0.2217013237604384
+            },
+            "constant": false,
+            "effective_weighted_states": 95.3296403492258
+          },
+          {
+            "episode_id": "7b52158b92544278a91bfdaf064d5e7e",
+            "states": 112,
+            "rewards": {
+              "min": 0.018317007817113023,
+              "mean": 0.14973281504780003,
+              "median": 0.026155996330982565,
+              "max": 0.8103689654387073,
+              "std": 0.2684746084590704
+            },
+            "constant": false,
+            "effective_weighted_states": 100.32018360282645
+          },
+          {
+            "episode_id": "7f1139a2e7384720976c2315c07bb9e0",
+            "states": 121,
+            "rewards": {
+              "min": 0.028347341906644955,
+              "mean": 0.12380299534048708,
+              "median": 0.04283257593765532,
+              "max": 0.44515130746961873,
+              "std": 0.1488708721588009
+            },
+            "constant": false,
+            "effective_weighted_states": 117.77483550521514
+          },
+          {
+            "episode_id": "820672dda39b47fbaea25e366bd76dca",
+            "states": 98,
+            "rewards": {
+              "min": 0.010847238621184477,
+              "mean": 0.1405615468299594,
+              "median": 0.029732842845451208,
+              "max": 0.6481079185222756,
+              "std": 0.21432197969861053
+            },
+            "constant": false,
+            "effective_weighted_states": 92.41039422255369
+          },
+          {
+            "episode_id": "8633c49b309d48529127a24645d55b90",
+            "states": 91,
+            "rewards": {
+              "min": 0.017275756848761446,
+              "mean": 0.14861314555831645,
+              "median": 0.04433741156707552,
+              "max": 0.557251726455596,
+              "std": 0.2029973102801937
+            },
+            "constant": false,
+            "effective_weighted_states": 86.41322306663311
+          },
+          {
+            "episode_id": "877c918750554563b8297df1f85e16c2",
+            "states": 103,
+            "rewards": {
+              "min": 0.010160306798287225,
+              "mean": 0.11765412352053807,
+              "median": 0.021792029920925746,
+              "max": 0.6561475766800968,
+              "std": 0.20737106739738184
+            },
+            "constant": false,
+            "effective_weighted_states": 96.82836863358827
+          },
+          {
+            "episode_id": "8b5b9d70dc7f4725a9433292667429e0",
+            "states": 129,
+            "rewards": {
+              "min": 0.01853205174960855,
+              "mean": 0.09195079975497925,
+              "median": 0.03880580239535347,
+              "max": 0.4286923504455467,
+              "std": 0.13242680048892005
+            },
+            "constant": false,
+            "effective_weighted_states": 126.15350598336596
+          },
+          {
+            "episode_id": "9065d340a59649efbc12e6f09f845baa",
+            "states": 100,
+            "rewards": {
+              "min": 0.011971973090720463,
+              "mean": 0.09657625553937627,
+              "median": 0.032333213857852705,
+              "max": 0.5691384887904096,
+              "std": 0.15433953827682798
+            },
+            "constant": false,
+            "effective_weighted_states": 96.94898115295112
+          },
+          {
+            "episode_id": "95073a3e02e14367aed0ddec557bdaa3",
+            "states": 154,
+            "rewards": {
+              "min": 0.026164247251731627,
+              "mean": 0.13051669318374914,
+              "median": 0.0741925837561613,
+              "max": 0.6359396616864552,
+              "std": 0.17727641815628473
+            },
+            "constant": false,
+            "effective_weighted_states": 147.2784409048513
+          },
+          {
+            "episode_id": "95c4db749e5d4cb3ab9b770199756ec0",
+            "states": 121,
+            "rewards": {
+              "min": 0.01676728441508976,
+              "mean": 0.12329246109357356,
+              "median": 0.027085823093934105,
+              "max": 0.6845370419082785,
+              "std": 0.18959126593711698
+            },
+            "constant": false,
+            "effective_weighted_states": 115.40089952165803
+          },
+          {
+            "episode_id": "968ad1138d3a42ab883b3c24005bcc45",
+            "states": 101,
+            "rewards": {
+              "min": 0.018099195409721037,
+              "mean": 0.10409965450546986,
+              "median": 0.02560349958063333,
+              "max": 0.5812164067690919,
+              "std": 0.1691766279949476
+            },
+            "constant": false,
+            "effective_weighted_states": 97.09983477565551
+          },
+          {
+            "episode_id": "9fc0a022922442ef83b6bfeff0ddf93c",
+            "states": 88,
+            "rewards": {
+              "min": 0.031983869410488475,
+              "mean": 0.10868925644074226,
+              "median": 0.042553139834996104,
+              "max": 0.7961207028273398,
+              "std": 0.19481376359974317
+            },
+            "constant": false,
+            "effective_weighted_states": 82.5619975353633
+          },
+          {
+            "episode_id": "a0e106b24e94467887039115103beae8",
+            "states": 106,
+            "rewards": {
+              "min": 0.025184345626246548,
+              "mean": 0.14659997135452013,
+              "median": 0.03919209792266549,
+              "max": 0.6270008956302382,
+              "std": 0.2147014538772032
+            },
+            "constant": false,
+            "effective_weighted_states": 99.62054504898171
+          },
+          {
+            "episode_id": "a1c0b1d6870447f081c56176dc3d998d",
+            "states": 107,
+            "rewards": {
+              "min": 0.017651702282259492,
+              "mean": 0.14631214195363737,
+              "median": 0.03229279070811201,
+              "max": 0.6885413510795644,
+              "std": 0.23340213856301187
+            },
+            "constant": false,
+            "effective_weighted_states": 99.27303942067786
+          },
+          {
+            "episode_id": "a3d20f8ad9114f498b11ff08194fe59e",
+            "states": 117,
+            "rewards": {
+              "min": 0.03543535338389206,
+              "mean": 0.10069172008588972,
+              "median": 0.04590719577707165,
+              "max": 0.5802262994868812,
+              "std": 0.13372581887651586
+            },
+            "constant": false,
+            "effective_weighted_states": 114.05349432630057
+          },
+          {
+            "episode_id": "a973296134e5497ea74ab854143833c3",
+            "states": 134,
+            "rewards": {
+              "min": 0.010301997224233906,
+              "mean": 0.1456066046570442,
+              "median": 0.0272768794966061,
+              "max": 0.7360230830414968,
+              "std": 0.24011123551658722
+            },
+            "constant": false,
+            "effective_weighted_states": 123.91814795323235
+          },
+          {
+            "episode_id": "abbf05a61d904734aa4ed82e4f25e135",
+            "states": 150,
+            "rewards": {
+              "min": 0.04270581524436062,
+              "mean": 0.09955125835848105,
+              "median": 0.05447604910264712,
+              "max": 0.69031536385551,
+              "std": 0.09735680624814655
+            },
+            "constant": false,
+            "effective_weighted_states": 148.07008060611489
+          },
+          {
+            "episode_id": "ad222e075f4045e69f12d9aaeac49a33",
+            "states": 146,
+            "rewards": {
+              "min": 0.023811067842508776,
+              "mean": 0.0872431425695906,
+              "median": 0.03757392270482944,
+              "max": 0.5102739339423025,
+              "std": 0.11289336488723369
+            },
+            "constant": false,
+            "effective_weighted_states": 143.73980783178024
+          },
+          {
+            "episode_id": "b341c15ffe6d413da71907818b30687c",
+            "states": 99,
+            "rewards": {
+              "min": 0.016320439480931804,
+              "mean": 0.10394940470724764,
+              "median": 0.025380719553161204,
+              "max": 0.6046989202049717,
+              "std": 0.17715443312285972
+            },
+            "constant": false,
+            "effective_weighted_states": 94.75128876868133
+          },
+          {
+            "episode_id": "b5911f650afd4d62b93760932d33be3c",
+            "states": 149,
+            "rewards": {
+              "min": 0.020975411902705455,
+              "mean": 0.15801189260283774,
+              "median": 0.03040382779139957,
+              "max": 0.7715952439162242,
+              "std": 0.25846351079169894
+            },
+            "constant": false,
+            "effective_weighted_states": 134.9377332461613
+          },
+          {
+            "episode_id": "b98f687dad7a4b9da68a7b163a6457f5",
+            "states": 105,
+            "rewards": {
+              "min": 0.012593522313270652,
+              "mean": 0.1276413226767882,
+              "median": 0.028003330796902235,
+              "max": 0.6438540303442508,
+              "std": 0.2108944475634279
+            },
+            "constant": false,
+            "effective_weighted_states": 98.70945175800462
+          },
+          {
+            "episode_id": "bcad5b227daa422abc60af534dec13c2",
+            "states": 116,
+            "rewards": {
+              "min": 0.02997377503477738,
+              "mean": 0.18908049772321536,
+              "median": 0.048582021730390126,
+              "max": 0.7998933895813968,
+              "std": 0.2847724621086614
+            },
+            "constant": false,
+            "effective_weighted_states": 103.36788516313318
+          },
+          {
+            "episode_id": "bcb62e1e987647fbbcead2d5d786a09b",
+            "states": 122,
+            "rewards": {
+              "min": 0.00685075516047633,
+              "mean": 0.10482009488611865,
+              "median": 0.017236454798964115,
+              "max": 0.6216886540293406,
+              "std": 0.1902441612245563
+            },
+            "constant": false,
+            "effective_weighted_states": 116.01564466181757
+          },
+          {
+            "episode_id": "be7d9606c3e84232bb65f09bea994c2e",
+            "states": 93,
+            "rewards": {
+              "min": 0.023555218873801697,
+              "mean": 0.13942058651454142,
+              "median": 0.034210014184851825,
+              "max": 0.5791107555636263,
+              "std": 0.2075027161606197
+            },
+            "constant": false,
+            "effective_weighted_states": 87.87329374704132
+          },
+          {
+            "episode_id": "c19d472da0e34a238826d6f4538e5113",
+            "states": 109,
+            "rewards": {
+              "min": 0.03405341128806569,
+              "mean": 0.13878438870886473,
+              "median": 0.0548523271579212,
+              "max": 0.8042609873179947,
+              "std": 0.21631779454063438
+            },
+            "constant": false,
+            "effective_weighted_states": 100.97354346550783
+          },
+          {
+            "episode_id": "c568490511374968b78210897c481032",
+            "states": 133,
+            "rewards": {
+              "min": 0.03442717387943704,
+              "mean": 0.1259781620952092,
+              "median": 0.06523823512891984,
+              "max": 0.5157184213046785,
+              "std": 0.1529067281019797
+            },
+            "constant": false,
+            "effective_weighted_states": 128.96056381694402
+          },
+          {
+            "episode_id": "c9fce19d4be54b56acdf20e645e091a3",
+            "states": 131,
+            "rewards": {
+              "min": 0.03604334905670291,
+              "mean": 0.12642227109744916,
+              "median": 0.06918853219629675,
+              "max": 0.5280022178545843,
+              "std": 0.14510480356506442
+            },
+            "constant": false,
+            "effective_weighted_states": 127.34960970852117
+          },
+          {
+            "episode_id": "cd992ebc149e409ab140ed998566baa8",
+            "states": 135,
+            "rewards": {
+              "min": 0.02623068225693531,
+              "mean": 0.159420706451576,
+              "median": 0.04442566330947553,
+              "max": 0.8205351086253486,
+              "std": 0.2490678994498818
+            },
+            "constant": false,
+            "effective_weighted_states": 122.52102753194559
+          },
+          {
+            "episode_id": "d0d9778c02374d3eab872364b8e0581b",
+            "states": 98,
+            "rewards": {
+              "min": 0.010335496606362269,
+              "mean": 0.1947605256826193,
+              "median": 0.028857933258596726,
+              "max": 0.691184985992076,
+              "std": 0.2715011477145915
+            },
+            "constant": false,
+            "effective_weighted_states": 89.5222641583243
+          },
+          {
+            "episode_id": "d444f32abc7048b8a32e1538fa42ec97",
+            "states": 97,
+            "rewards": {
+              "min": 0.02023186796138151,
+              "mean": 0.11797908647267986,
+              "median": 0.04146180241208601,
+              "max": 0.5553405361657108,
+              "std": 0.16766907644412116
+            },
+            "constant": false,
+            "effective_weighted_states": 93.48090926933061
+          },
+          {
+            "episode_id": "d5f0a79f0a5542fd887d59b833cf3b70",
+            "states": 112,
+            "rewards": {
+              "min": 0.016359272730438325,
+              "mean": 0.11212460216656446,
+              "median": 0.030628259826444376,
+              "max": 0.39024150808359154,
+              "std": 0.14295147821153656
+            },
+            "constant": false,
+            "effective_weighted_states": 109.39462809554024
+          },
+          {
+            "episode_id": "d74472622b034491bda10fc9c194dae5",
+            "states": 120,
+            "rewards": {
+              "min": 0.014305595367907785,
+              "mean": 0.2022257058523399,
+              "median": 0.03531576914530452,
+              "max": 0.859509857615366,
+              "std": 0.297418316435538
+            },
+            "constant": false,
+            "effective_weighted_states": 106.61914713520038
+          },
+          {
+            "episode_id": "d8ac51e7f5cd4821ac8fffe251bb5066",
+            "states": 91,
+            "rewards": {
+              "min": 0.016769099051284438,
+              "mean": 0.1631168426758895,
+              "median": 0.03200286308939501,
+              "max": 0.6571393977720238,
+              "std": 0.2381497889177176
+            },
+            "constant": false,
+            "effective_weighted_states": 84.50333814363924
+          },
+          {
+            "episode_id": "d8d78a70e68c485cba74750dfdc6a46e",
+            "states": 95,
+            "rewards": {
+              "min": 0.018510150469612595,
+              "mean": 0.16416189601825426,
+              "median": 0.03507674563476501,
+              "max": 0.5757855894353104,
+              "std": 0.2134317967815295
+            },
+            "constant": false,
+            "effective_weighted_states": 89.85979871244727
+          },
+          {
+            "episode_id": "dbdbc3cc1217419697dac0e7417ea0dd",
+            "states": 122,
+            "rewards": {
+              "min": 0.014405154619935853,
+              "mean": 0.14177053491861866,
+              "median": 0.038456105529265205,
+              "max": 0.5522883047951701,
+              "std": 0.18796002544473345
+            },
+            "constant": false,
+            "effective_weighted_states": 116.89220365985904
+          },
+          {
+            "episode_id": "e005468b9dec4c08b0a5f01871afa075",
+            "states": 87,
+            "rewards": {
+              "min": 0.02115596310021779,
+              "mean": 0.12876600425717735,
+              "median": 0.034229680747490186,
+              "max": 0.6589762842008311,
+              "std": 0.20566615408427869
+            },
+            "constant": false,
+            "effective_weighted_states": 81.84881679863449
+          },
+          {
+            "episode_id": "e3e4228bd1ec4557a686ffb8cff0557d",
+            "states": 87,
+            "rewards": {
+              "min": 0.0165635839834033,
+              "mean": 0.11279176320070332,
+              "median": 0.028877540718857897,
+              "max": 0.6115409861473112,
+              "std": 0.19688679717212948
+            },
+            "constant": false,
+            "effective_weighted_states": 82.34604737257277
+          },
+          {
+            "episode_id": "e4529e9e72d7434d9c4a8ea6432fcdef",
+            "states": 82,
+            "rewards": {
+              "min": 0.03688428173756198,
+              "mean": 0.1733756669644965,
+              "median": 0.05230788560515691,
+              "max": 0.7323321431143343,
+              "std": 0.24750658072540394
+            },
+            "constant": false,
+            "effective_weighted_states": 75.18313884473989
+          },
+          {
+            "episode_id": "ed6976f6c6a44226bc70edac684be640",
+            "states": 90,
+            "rewards": {
+              "min": 0.013886284121548173,
+              "mean": 0.08664184023364138,
+              "median": 0.023179586685128966,
+              "max": 0.5252111375097822,
+              "std": 0.14921878015031545
+            },
+            "constant": false,
+            "effective_weighted_states": 87.35169400106741
+          },
+          {
+            "episode_id": "eee4841af5ac4a2bb6d5ff494aa8b50e",
+            "states": 156,
+            "rewards": {
+              "min": 0.02191240943412895,
+              "mean": 0.18204622482463664,
+              "median": 0.041771955900247265,
+              "max": 0.7190605360334121,
+              "std": 0.2510023677281233
+            },
+            "constant": false,
+            "effective_weighted_states": 144.0386738116472
+          },
+          {
+            "episode_id": "ef8aaba29bed4fe9a29ab136549a6e31",
+            "states": 107,
+            "rewards": {
+              "min": 0.018939539073094813,
+              "mean": 0.10506681476410876,
+              "median": 0.032870213152574414,
+              "max": 0.5465993677774312,
+              "std": 0.16922434321716912
+            },
+            "constant": false,
+            "effective_weighted_states": 102.86472975433405
+          },
+          {
+            "episode_id": "efec5687dc2048df9c51d20131e83e9f",
+            "states": 97,
+            "rewards": {
+              "min": 0.01595948216788649,
+              "mean": 0.14393275789011,
+              "median": 0.023232754542563558,
+              "max": 0.6763811598094649,
+              "std": 0.23081185400510598
+            },
+            "constant": false,
+            "effective_weighted_states": 90.2294520377723
+          },
+          {
+            "episode_id": "f6be0f20718b4ac0a1c3c4acf023e66c",
+            "states": 100,
+            "rewards": {
+              "min": 0.032428634335322136,
+              "mean": 0.10456830130782575,
+              "median": 0.043287911813911895,
+              "max": 0.4565515675677711,
+              "std": 0.13234776236596138
+            },
+            "constant": false,
+            "effective_weighted_states": 97.79845842751503
+          },
+          {
+            "episode_id": "fcd42a1537d04d4e85bff1a73144a122",
+            "states": 82,
+            "rewards": {
+              "min": 0.02082718298944661,
+              "mean": 0.11646503222209238,
+              "median": 0.03619732566093693,
+              "max": 0.5869880336298505,
+              "std": 0.1649634513408516
+            },
+            "constant": false,
+            "effective_weighted_states": 79.20501790997909
+          }
+        ],
+        "aggregation": "equal episodes; within-episode softmax(beta*r) times signed r; project once"
+      }
+    },
+    {
+      "path": "/workspace/BFM_for_humonoid/runs/fb/zarr/d6fb431ac91a448f9a4d2bcb2646f58f/analysis/last/cluster_analysis/cluster_0_task_z.pt",
+      "sha256": "0ed68674fb7a001995b791dfac24e24cbe1b4027c5c9d79b7f89f13071cc38ad",
+      "method": "cluster_balanced_full_trajectory_B_v1",
+      "episodes": 39,
+      "states": 3992,
+      "reward_diagnostics": null
+    },
+    {
+      "path": "/workspace/BFM_for_humonoid/runs/fb/zarr/d6fb431ac91a448f9a4d2bcb2646f58f/analysis/last/cluster_analysis/cluster_1_task_z.pt",
+      "sha256": "9d7b7f22765c4bc142effd160ad8054466a1fdda380f81ebc798bcaabe4d9509",
+      "method": "cluster_balanced_full_trajectory_B_v1",
+      "episodes": 36,
+      "states": 4119,
+      "reward_diagnostics": null
+    },
+    {
+      "path": "/workspace/BFM_for_humonoid/runs/fb/zarr/d6fb431ac91a448f9a4d2bcb2646f58f/analysis/last/cluster_analysis/cluster_2_task_z.pt",
+      "sha256": "a57cd40c7035f47c40fbc5532609c87cf9a35bb9cc3c09fb2b45c36885fd4b08",
+      "method": "cluster_balanced_full_trajectory_B_v1",
+      "episodes": 11,
+      "states": 1371,
+      "reward_diagnostics": null
+    }
+  ],
+  "observation_episode_id": "00813eb66ed64daeb7caf8c02ca2696b",
+  "timesteps": [
+    0,
+    51,
+    102
+  ],
+  "note": "Fixed observations and deterministic actor; differences do not establish rollout performance."
+}

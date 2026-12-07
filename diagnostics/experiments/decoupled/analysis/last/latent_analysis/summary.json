@@ -1,0 +1,36 @@
+{
+  "successful_episodes": 86,
+  "latent_dim": 32,
+  "checkpoint_sha256": "061f596a62b97db7c5953e9f272abeaccd5af36df90c60b3f5f52a2b8a95f3ea",
+  "pairwise_cosine_similarity": {
+    "min": -0.44589021430907205,
+    "mean": 0.17460467766355067,
+    "median": 0.15842602691176896,
+    "max": 0.8473693587736222,
+    "std": 0.23700395812227348
+  },
+  "pairwise_cosine_distance": {
+    "min": 0.15263064122637782,
+    "mean": 0.8253953223364494,
+    "median": 0.841573973088231,
+    "max": 1.4458902143090722,
+    "std": 0.2370039581222735
+  },
+  "similarity_to_global": {
+    "min": 0.26238638233717526,
+    "mean": 0.42811406409557456,
+    "median": 0.42451826868674525,
+    "max": 0.6522174483902241,
+    "std": 0.07862956902461153
+  },
+  "cosine_distance_to_global": {
+    "min": 0.3477825516097759,
+    "mean": 0.5718859359044254,
+    "median": 0.5754817313132548,
+    "max": 0.7376136176628247,
+    "std": 0.07862956902461153
+  },
+  "nearest_episode": "3c7298fa1ab64c7dabbd114972ab31fc",
+  "farthest_episode": "72884ec215bb47cea23648d9df5cb116",
+  "note": "Off-diagonal pairs only; one episode has no pairwise diversity estimate. No scientific conclusion is inferred automatically."
+}

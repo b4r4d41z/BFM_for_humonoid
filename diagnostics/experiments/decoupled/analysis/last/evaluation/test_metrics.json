@@ -1,0 +1,569 @@
+{
+  "subset": "test",
+  "checkpoint_sha256": "061f596a62b97db7c5953e9f272abeaccd5af36df90c60b3f5f52a2b8a95f3ea",
+  "dataset_fingerprint": "6a06e2204585797f0f49cd93923a18eb35c3f8de1221f9d399efea9dfb0b3d14",
+  "task_method": "episode_balanced_full_trajectory_B_v1",
+  "task_references": [
+    {
+      "episode_id": "a1c0b1d6870447f081c56176dc3d998d",
+      "states": 107,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-04c96e5b9eb050a05c8665d28869aee8e92180398a9e2ad9a89f3bc8a30eac9b.zarr"
+    },
+    {
+      "episode_id": "1653ce6e51be4a558c125fd4434285e4",
+      "states": 97,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-07301ab817927cb296b0101835c3b80797cedc636841b0acb7e162435c895b35.zarr"
+    },
+    {
+      "episode_id": "54ecb3742ce24456871512209fe4bbde",
+      "states": 107,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-09d5fafd40bf67d4dfa0f818747be77e893139e7075d915bb7c998d9b99fc22a.zarr"
+    },
+    {
+      "episode_id": "27de5a46edf14a8dbdf98c99706aed0b",
+      "states": 103,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-12ca601c4675037cf04b360a6b008ae8391217f57a9a119b32791f56aa132141.zarr"
+    },
+    {
+      "episode_id": "95c4db749e5d4cb3ab9b770199756ec0",
+      "states": 121,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-169d2148cec6a227ff166ea16f433fcf406a7e6800f09703027395e97427ea7b.zarr"
+    },
+    {
+      "episode_id": "f6be0f20718b4ac0a1c3c4acf023e66c",
+      "states": 100,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-1bb4c35c2772a77c59d29843623c06a6cf27c91643a0bda54321d2a7a5db5e2e.zarr"
+    },
+    {
+      "episode_id": "61fee444042c4455921daaf16908dcb3",
+      "states": 99,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-1c065304728f8b303d2b4e11b7a3d61b65106132e8ea50348196cd10639ba83b.zarr"
+    },
+    {
+      "episode_id": "9fc0a022922442ef83b6bfeff0ddf93c",
+      "states": 88,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-25828fce9c92159afb7b3e73597bb7c383ae83a664feb04e25f4f91309b49dac.zarr"
+    },
+    {
+      "episode_id": "4bb2f5cd5be445689e5ff18cf3b7b444",
+      "states": 122,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-2753f908bd8aca8196e0364bedd514307aba9459460c20ef05e4eb2c85c5c4f2.zarr"
+    },
+    {
+      "episode_id": "214f5dc7247843ae960ceb31504138f7",
+      "states": 123,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-280c9077068fa89b56eacf90781e23630562b69f48a970144d1beed2a469295f.zarr"
+    },
+    {
+      "episode_id": "79bc039d3f7b4c41a2edda64f269ce1b",
+      "states": 91,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-28f3ff9aa786edca3d25af4f5323694392589c3672add511da37ef81867c36e2.zarr"
+    },
+    {
+      "episode_id": "a3d20f8ad9114f498b11ff08194fe59e",
+      "states": 117,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-2bd4c93799fdeeee0df1e81346931541abf25bd17c7717cc7549ef04695487b3.zarr"
+    },
+    {
+      "episode_id": "20349a871cb140b59af0027f1b2033b3",
+      "states": 116,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-2f64c4c23a462564b3cbaa16da2a61188a234d1a73470495cd9dd7482c5fbd24.zarr"
+    },
+    {
+      "episode_id": "efec5687dc2048df9c51d20131e83e9f",
+      "states": 97,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-311612c0cd606a74de8b1c3684b8dcf87c2286c595187572dd653c7ecd158b54.zarr"
+    },
+    {
+      "episode_id": "b341c15ffe6d413da71907818b30687c",
+      "states": 99,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-3218865c6e6485d7079fd81a433ab01488d5eaeede5e06aeb8cfb1f9fef37b1d.zarr"
+    },
+    {
+      "episode_id": "e005468b9dec4c08b0a5f01871afa075",
+      "states": 87,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-35b25cef3171bacd29d3246f6410d0fba3953fd3d2146f315f5283331781e22c.zarr"
+    },
+    {
+      "episode_id": "be7d9606c3e84232bb65f09bea994c2e",
+      "states": 93,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-3d2c58087bb9571a282c6ecbe205f1afe14d86e20f3ab7b22b9c85f1b248d718.zarr"
+    },
+    {
+      "episode_id": "11ee5a286d8b468cac5cd89eb6ba9e8a",
+      "states": 97,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-48347a441b57bc1a73ec0dc17cc07183e0f173e638b66d397ff2fa8398f47d64.zarr"
+    },
+    {
+      "episode_id": "d8ac51e7f5cd4821ac8fffe251bb5066",
+      "states": 91,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-4ea487d903fea83d5fbb65cfffd8ad44e8eb662a1d48e24033867ddc894b458c.zarr"
+    },
+    {
+      "episode_id": "6d91aae55ae745a89a18894f8a4824a2",
+      "states": 85,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-4fab64b7c21ffd01f0f43abd9c8903f07916a9f5c250a711b69617bd8ca27d33.zarr"
+    },
+    {
+      "episode_id": "ed6976f6c6a44226bc70edac684be640",
+      "states": 90,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-55822d884ac1ed0551478e1aac3defe8635ebf1800491e50366a4202ab0a9602.zarr"
+    },
+    {
+      "episode_id": "01ad7f45e21c4a5da5325273ec78f930",
+      "states": 98,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-56e2598129d7e05fc3b763f7e6aa441f22e1adde7099195eeaf67ad728e35f72.zarr"
+    },
+    {
+      "episode_id": "41188feb851049e5a2fda2c513e68ae9",
+      "states": 98,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-574689cb6e252c42d7981a4f0bc715833b9d83fd25386c91e9aa8e2733c69690.zarr"
+    },
+    {
+      "episode_id": "d0d9778c02374d3eab872364b8e0581b",
+      "states": 98,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-58bcc4e89287a951844e64f4c54947b50ac2b9e05c9d89f2be94b402054d0d96.zarr"
+    },
+    {
+      "episode_id": "123958af0f154f9b84f1873601790508",
+      "states": 85,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-5ad50fc9018e72bc1ece5885e4ccd9f83622c7e8dd3834085f1367234baf9f9a.zarr"
+    },
+    {
+      "episode_id": "dbdbc3cc1217419697dac0e7417ea0dd",
+      "states": 122,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-5af2a929cd8aa51cd166d367f757212e59302221abc7649d3d87ce08b09183c3.zarr"
+    },
+    {
+      "episode_id": "9065d340a59649efbc12e6f09f845baa",
+      "states": 100,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-5c8fbe71b462e83facfc93814f81fc3e1ec46741e979a047a9abc56e17b31cbb.zarr"
+    },
+    {
+      "episode_id": "3115793620b54a6fb939cfbe24de0341",
+      "states": 136,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-5f6b8c0af96ce618f4027fb611b6664371f4de2fa9988fa087b5c0b5043ad1e4.zarr"
+    },
+    {
+      "episode_id": "877c918750554563b8297df1f85e16c2",
+      "states": 103,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-6086c42971fe1cedab0caab53aeb3c8ff4179f58883fcf2db9525b6c6e39abd1.zarr"
+    },
+    {
+      "episode_id": "50f6d36dc24942c3865ef5bf6e95385f",
+      "states": 93,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-61b24cfbbb4821996a4d09bc85f5c353f5011d7fd239586c9f476d17ccd21f0d.zarr"
+    },
+    {
+      "episode_id": "3615c7b0d6064dee9a4f187593e16ffc",
+      "states": 71,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-63321d6586a2c82baa063c8ab6e5cf560eb7b2a55c4a2c7c81c83e4461ded2d8.zarr"
+    },
+    {
+      "episode_id": "0f6836b0424a481a8861e4d2b040805b",
+      "states": 167,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-64d5ecb933f8c2a65df928402f4ddfea42e38899067af946a38562f9faa0b044.zarr"
+    },
+    {
+      "episode_id": "54607c0a550747c1ad204b0fb3cd57c3",
+      "states": 116,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-6504d46af62dc5d658967d934dc12092d8353d6ad1bbb48e66c527ec4d83637d.zarr"
+    },
+    {
+      "episode_id": "c19d472da0e34a238826d6f4538e5113",
+      "states": 109,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-656f59f93318fbe6ee22cdb75dfb30fd1b86738449f030f4ad3bd756622adb2b.zarr"
+    },
+    {
+      "episode_id": "213e51005c5d45a0b861c2f8b005b132",
+      "states": 90,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-69dd3361d18aece862460a0859b50ca474248c3fa5ab1375fb355afc44c8e7a0.zarr"
+    },
+    {
+      "episode_id": "73a19e20565946c69131e5bad37b5feb",
+      "states": 114,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-6a97903c54a6d28815e38a8a6804cf48f46f11180683c4aa0f46e07b702a4810.zarr"
+    },
+    {
+      "episode_id": "4ce574d5259d4dd6974ea6cc9ba1087d",
+      "states": 92,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-6bb61baf1e49e49edeab56076c1bcd67717f1fb406264156e23e697c38d43d2a.zarr"
+    },
+    {
+      "episode_id": "ad222e075f4045e69f12d9aaeac49a33",
+      "states": 146,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-6d508c603d93f2a8c50e8cd8a98114721a2e695f00940a5852862daf0c79e8cb.zarr"
+    },
+    {
+      "episode_id": "1dcbba9f73bd4ff8901a79a17b2d0040",
+      "states": 108,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-6f995d66d867faa24535520df7f17a6615f8e2def0006db320102666050788e8.zarr"
+    },
+    {
+      "episode_id": "c9fce19d4be54b56acdf20e645e091a3",
+      "states": 131,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-70569bd8824eb23bf8e1fe59538bb0be016cc00835e86310c63cb7e660de5b30.zarr"
+    },
+    {
+      "episode_id": "4a9ee84968394426a3b9c6ebdcf02e7d",
+      "states": 103,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-709eeed1ecdde92144dc6d34b4f1798de055e734b989d059737bda668b3ceb08.zarr"
+    },
+    {
+      "episode_id": "3c7298fa1ab64c7dabbd114972ab31fc",
+      "states": 92,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-70cc420a15fdaed423492d974cf1f98f302d703c89fe12bfc24c686f747ef55b.zarr"
+    },
+    {
+      "episode_id": "0b73ccb3a0334c5799bb120a09a9eb9c",
+      "states": 125,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-722da95f7e6b10229f3a57c9465346ff7c0ec08dda9b61c347aba21628fd371f.zarr"
+    },
+    {
+      "episode_id": "8b5b9d70dc7f4725a9433292667429e0",
+      "states": 129,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-72d76ab04971075b9f61a8e23d6319b789daafc716cb81ded19b2075fc2939a3.zarr"
+    },
+    {
+      "episode_id": "8633c49b309d48529127a24645d55b90",
+      "states": 91,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-7385b28d39dffeb06a124c368abfcdaf66328e92aeedbefbeda245e8f4ce0375.zarr"
+    },
+    {
+      "episode_id": "3ae5ad210bc54b36be9bd801a9b871b0",
+      "states": 108,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-7a33d2bac6534b28b2ee0c47560cdac68eeae48eb056e529729b454dbba28585.zarr"
+    },
+    {
+      "episode_id": "d8d78a70e68c485cba74750dfdc6a46e",
+      "states": 95,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-7c5c8de36794f447f84a524bd8c7632d11e7b91e9cdda8ad16608650f5cd82cb.zarr"
+    },
+    {
+      "episode_id": "abbf05a61d904734aa4ed82e4f25e135",
+      "states": 150,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-7dc7f91a769b2fa1a6fcbc2cd4cbee8578404f1e9e56b707623d762816d219c0.zarr"
+    },
+    {
+      "episode_id": "fcd42a1537d04d4e85bff1a73144a122",
+      "states": 82,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-7f52c3cfca4f2eff3a30b28e16c6c695ea1f5d24e272bd9279da3565129f6033.zarr"
+    },
+    {
+      "episode_id": "5354de67543d484bab510453f593b271",
+      "states": 118,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-81e08e0290a551f5d5515a13717d9dccff652efb7b5bb433b522ee0d256fed75.zarr"
+    },
+    {
+      "episode_id": "7b52158b92544278a91bfdaf064d5e7e",
+      "states": 112,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-834eaab403960785952c6c229c7fa446be251c90e217facabad6d829f3505a3e.zarr"
+    },
+    {
+      "episode_id": "c568490511374968b78210897c481032",
+      "states": 133,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-87b3acd5b201536c9ca14952db77946308d3f75ca35c6fbae699a630c8700eda.zarr"
+    },
+    {
+      "episode_id": "6b13721da51e498c95134f837481370e",
+      "states": 102,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-8acfca8aa72766920741f70a3052bad3fd942fc1c5d737a43e66f1c0ab6fae30.zarr"
+    },
+    {
+      "episode_id": "00813eb66ed64daeb7caf8c02ca2696b",
+      "states": 104,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-8c58d2075ca5fa7bd70073af64b1fb9b102b41eb26458b9f76e4e31cfc2bc516.zarr"
+    },
+    {
+      "episode_id": "112eeabf49b14d388e28702d89287ba6",
+      "states": 116,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-8f5151626057405898612efa0bc828c26d73a3233715ce11daba1d08c4984825.zarr"
+    },
+    {
+      "episode_id": "7f1139a2e7384720976c2315c07bb9e0",
+      "states": 121,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-912f1ecab862de9401e223e4f66c8492c335ce5146f5c52fbe75553a77e81ec2.zarr"
+    },
+    {
+      "episode_id": "a0e106b24e94467887039115103beae8",
+      "states": 106,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-97f402163aeadd2a69963a96ffc73385ea0bfb56402d03a01d1d1b1b59d2823a.zarr"
+    },
+    {
+      "episode_id": "b5911f650afd4d62b93760932d33be3c",
+      "states": 149,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-ac2fe530dee802d0761c86b05e63cacf63579c4cc8beef9989ad4eafc1c371d9.zarr"
+    },
+    {
+      "episode_id": "d5f0a79f0a5542fd887d59b833cf3b70",
+      "states": 112,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-b3aa387a86d28269499b4c83407bc5ea890af62337562e6b81fe9b2d6f833fb7.zarr"
+    },
+    {
+      "episode_id": "1c15edbeead7489584e9d1e4ad23600d",
+      "states": 99,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-b6a8e158709efade30af719d4c2bf4206d50c6205b916c6caa811e9ca51b8b34.zarr"
+    },
+    {
+      "episode_id": "3ce48818a1e24f0a810ac1470704893e",
+      "states": 128,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-b7fcb8f4c504ff10ff751e7027fc987dd483ab33e948504eec1ae01eff938144.zarr"
+    },
+    {
+      "episode_id": "95073a3e02e14367aed0ddec557bdaa3",
+      "states": 154,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-b9c7dd6855a958ac00766752be8ca8fd5901474d3e93a269a0315e77296abb0a.zarr"
+    },
+    {
+      "episode_id": "d444f32abc7048b8a32e1538fa42ec97",
+      "states": 97,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-bb210aa7ea4a872ad3471fa2689c1314f73eb004ddd5a6cbad1e3757e9d59c65.zarr"
+    },
+    {
+      "episode_id": "72884ec215bb47cea23648d9df5cb116",
+      "states": 189,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-bbc8d659973c64bd37f507cb726d4cdd511306f67c5b8b063aba9ff35b87440b.zarr"
+    },
+    {
+      "episode_id": "e3e4228bd1ec4557a686ffb8cff0557d",
+      "states": 87,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-be3e812d9883b40c8abe33921345878a6195282e71f425394a3bc92a703dfeb8.zarr"
+    },
+    {
+      "episode_id": "a973296134e5497ea74ab854143833c3",
+      "states": 134,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-c025dd010e7244179f8cc9b4b56feb1a47d728c1035b4773689d193a9fc6f06e.zarr"
+    },
+    {
+      "episode_id": "56fe4822f8ef4d6aa08570af6a2af5ce",
+      "states": 121,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-c1619b0cfcbb8435bfb255d93b3c17608d72e51d806cda8f5db0bf8f254d58bd.zarr"
+    },
+    {
+      "episode_id": "493a2a11bd364d2496cbfd8570dfe5cd",
+      "states": 110,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-c1abcd82ca3993e3cf6e1b5a49b968096f9dec89cd29fe831bc24ad776fbc2d5.zarr"
+    },
+    {
+      "episode_id": "bcb62e1e987647fbbcead2d5d786a09b",
+      "states": 122,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-c4046de9137753cd7fc9dce8cfad84879127dc82e92eba08612bd1dc323193c0.zarr"
+    },
+    {
+      "episode_id": "68f513413af54a8ba6f83aacc54cecbd",
+      "states": 94,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-c7b094e66c15a83d693901df925425f58c6c95efdcceeea6b7a5081548e48d4f.zarr"
+    },
+    {
+      "episode_id": "45eb4f64bb3a4da5a719b9af03aeaeb7",
+      "states": 90,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-c93d121221a973ebaa4c417cbdd2bdc921945760ff21eca356e5c56a9e67807b.zarr"
+    },
+    {
+      "episode_id": "b98f687dad7a4b9da68a7b163a6457f5",
+      "states": 105,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-cbb65817f547ae3db1316ec4333787bcde4590a2e557a64b0984a2a49c74b5fc.zarr"
+    },
+    {
+      "episode_id": "bcad5b227daa422abc60af534dec13c2",
+      "states": 116,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-cc71dde751a80036e312dcdedaf9decb0ae67dfb56e683d7d35e08d42f6f4b1f.zarr"
+    },
+    {
+      "episode_id": "34193aedb6b9402c9ccf88fc1b05d55e",
+      "states": 93,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-cf277bb06c54d214e166412a26b509d1c167ec330e1679d0a79a784ae329ef35.zarr"
+    },
+    {
+      "episode_id": "02bdd008813944aab70d83d2226b5d58",
+      "states": 108,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-d0e5eef633b8ab2b77bcc249a2ae9bb75c8ce4c9d2096e1800d6d4c010971776.zarr"
+    },
+    {
+      "episode_id": "eee4841af5ac4a2bb6d5ff494aa8b50e",
+      "states": 156,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-d1c1bd8291e492b29290131021393a1f345f44b543b484455616eb2e0e3cab4e.zarr"
+    },
+    {
+      "episode_id": "968ad1138d3a42ab883b3c24005bcc45",
+      "states": 101,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-d96a18d1ba3415ac8cb3263098efbfd730fad3fb2c4aef3881467fa98d2b3475.zarr"
+    },
+    {
+      "episode_id": "69a86f38ad6a4173ba0005e296f35b99",
+      "states": 88,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-d981adf8959a44305e3282ab142872960fc5ec588ad61dd3804a7f89b11e141f.zarr"
+    },
+    {
+      "episode_id": "d74472622b034491bda10fc9c194dae5",
+      "states": 120,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-dbdd84f8272fdc3eb83a15db0222ba70b126003dd58675b3e352dfcbb51aefe4.zarr"
+    },
+    {
+      "episode_id": "cd992ebc149e409ab140ed998566baa8",
+      "states": 135,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-dfed2837948253410ac343ea0793a1c2bb497882e9665c09203dd22ea548af89.zarr"
+    },
+    {
+      "episode_id": "ef8aaba29bed4fe9a29ab136549a6e31",
+      "states": 107,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-e5b52d34022e029cf9f69fe35c3f0071efe5b39dc309ae28bc5db4000eae18ef.zarr"
+    },
+    {
+      "episode_id": "7b12e7d57d9e4407aeff80eb02a6cfbf",
+      "states": 103,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-ec534041a0235b1f130169a5344a454657dbd2bb641b3adb27d27a37cef5069b.zarr"
+    },
+    {
+      "episode_id": "e4529e9e72d7434d9c4a8ea6432fcdef",
+      "states": 82,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-f5b399b8d46d56f3aa8b776cc400ffbad1c2b770538200635dbad01f8a1514ec.zarr"
+    },
+    {
+      "episode_id": "51ac2042d2c340c7b4f1ae36a9efd696",
+      "states": 136,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-f75e5e4789e69d9613226b2a94cd234b507cdeeba79302c57b8ac37fc8f55c71.zarr"
+    },
+    {
+      "episode_id": "820672dda39b47fbaea25e366bd76dca",
+      "states": 98,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-fa7c1bcf0de1a24351d2c152a8f9aaa7eb6c76181d17898ed8f90fef5f2f6f1b.zarr"
+    },
+    {
+      "episode_id": "6614ada3dae5431fa741766829929720",
+      "states": 154,
+      "path": "/workspace/BFM_for_humonoid/data/zarr_decoupled_v4/batch5/episode-fbfed65dc8e1d70ee0cff428b4d9a6e237b53815f4d166ad1ccd81ca8e7357a6.zarr"
+    }
+  ],
+  "normalized_action_mse": 0.018073837812864257,
+  "normalized_action_mae": 0.024948232805223337,
+  "left_arm_mae": 0.015301310950408232,
+  "left_hand_mae": 0.05415547550434158,
+  "right_arm_mae": 0.011506511816916493,
+  "right_hand_mae": 0.02267774008974737,
+  "episode_count": 12,
+  "transition_count": 1225,
+  "transitions": 1225,
+  "episodes": [
+    {
+      "episode_id": "3b9b1bb5b5c24d27b64363073010b6e8",
+      "transitions": 96,
+      "normalized_action_mse": 0.007969602913634528,
+      "normalized_action_mae": 0.016020317579251497,
+      "left_arm_mae": 0.015172392335010781,
+      "left_hand_mae": 0.025620221613078482,
+      "right_arm_mae": 0.011234481711480407,
+      "right_hand_mae": 0.012993134842771623
+    },
+    {
+      "episode_id": "b49e24414de144f380f5bb786d55eb67",
+      "transitions": 112,
+      "normalized_action_mse": 0.014179017748378308,
+      "normalized_action_mae": 0.02172310921716896,
+      "left_arm_mae": 0.014388369733955632,
+      "left_hand_mae": 0.026239800244747175,
+      "right_arm_mae": 0.013792701912224198,
+      "right_hand_mae": 0.03501575610910853
+    },
+    {
+      "episode_id": "32e966310aa94843bf7f6f35ec8745b7",
+      "transitions": 92,
+      "normalized_action_mse": 0.013632534058020852,
+      "normalized_action_mae": 0.02293780186115924,
+      "left_arm_mae": 0.01502790217329777,
+      "left_hand_mae": 0.04209010175469777,
+      "right_arm_mae": 0.012085754484439309,
+      "right_hand_mae": 0.025674440209632336
+    },
+    {
+      "episode_id": "f1e806d1314a478b9d129fa681de0ad0",
+      "transitions": 102,
+      "normalized_action_mse": 0.01877080469842521,
+      "normalized_action_mae": 0.024841109456090683,
+      "left_arm_mae": 0.013984814188240947,
+      "left_hand_mae": 0.05416953020723037,
+      "right_arm_mae": 0.010267768214374888,
+      "right_hand_mae": 0.025180597966110784
+    },
+    {
+      "episode_id": "13cad811609745e08743459b583db71b",
+      "transitions": 76,
+      "normalized_action_mse": 0.010526137007280155,
+      "normalized_action_mae": 0.017543526716129233,
+      "left_arm_mae": 0.012006859077994985,
+      "left_hand_mae": 0.027554603587639958,
+      "right_arm_mae": 0.010726025128689826,
+      "right_hand_mae": 0.021945647274454434
+    },
+    {
+      "episode_id": "e98f285d57c04171bd637b9f6e6b6979",
+      "transitions": 92,
+      "normalized_action_mse": 0.010800184008238773,
+      "normalized_action_mae": 0.020953353205411522,
+      "left_arm_mae": 0.021526630837701677,
+      "left_hand_mae": 0.023174112190262997,
+      "right_arm_mae": 0.014207253990020973,
+      "right_hand_mae": 0.02593421940084385
+    },
+    {
+      "episode_id": "197e2289ebaa4c9db58b8f26998c45f6",
+      "transitions": 113,
+      "normalized_action_mse": 0.03539728783999857,
+      "normalized_action_mae": 0.041676498726959714,
+      "left_arm_mae": 0.014801112883803747,
+      "left_hand_mae": 0.1290133590906155,
+      "right_arm_mae": 0.014304311909903,
+      "right_hand_mae": 0.01762847313355204
+    },
+    {
+      "episode_id": "9cbcd59aea7e42b099f16060d8cd8185",
+      "transitions": 104,
+      "normalized_action_mse": 0.012081086890949017,
+      "normalized_action_mae": 0.017589959929956052,
+      "left_arm_mae": 0.011421801236453005,
+      "left_hand_mae": 0.0291508733569525,
+      "right_arm_mae": 0.009705812673088916,
+      "right_hand_mae": 0.022423403445058145
+    },
+    {
+      "episode_id": "2be0378151c94b90814d272b300c93c4",
+      "transitions": 103,
+      "normalized_action_mse": 0.029626252936033916,
+      "normalized_action_mae": 0.03391155712306282,
+      "left_arm_mae": 0.014287547127636932,
+      "left_hand_mae": 0.10084423621133887,
+      "right_arm_mae": 0.00820922481499828,
+      "right_hand_mae": 0.01985961072219228
+    },
+    {
+      "episode_id": "14959792bd7c4436834c5d6393be2c1b",
+      "transitions": 91,
+      "normalized_action_mse": 0.036893874921256814,
+      "normalized_action_mae": 0.04100941983051598,
+      "left_arm_mae": 0.015310390985620558,
+      "left_hand_mae": 0.12520888005639172,
+      "right_arm_mae": 0.010673231369774829,
+      "right_hand_mae": 0.022184379794549593
+    },
+    {
+      "episode_id": "065411ba831f4c8fa104687fedcc3372",
+      "transitions": 156,
+      "normalized_action_mse": 0.008661096747719053,
+      "normalized_action_mae": 0.01721211563005438,
+      "left_arm_mae": 0.019892673085141123,
+      "left_hand_mae": 0.02128236258450227,
+      "right_arm_mae": 0.011643740549739432,
+      "right_hand_mae": 0.016510989238372725
+    },
+    {
+      "episode_id": "a3aa991601174497838425b9febacbad",
+      "transitions": 88,
+      "normalized_action_mse": 0.020552233794026223,
+      "normalized_action_mae": 0.025419558977194934,
+      "left_arm_mae": 0.01301768688823689,
+      "left_hand_mae": 0.05235335874286565,
+      "right_arm_mae": 0.01058758602023288,
+      "right_hand_mae": 0.030258578431764334
+    }
+  ]
+}
