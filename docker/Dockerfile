@@ -124,7 +124,6 @@ RUN ./isaaclab.sh -i core
 RUN /isaac-sim/python.sh -m pip install --no-cache-dir \
     "zarr>=2.18,<3" \
     numcodecs \
-    h5py \
     pandas \
     scipy \
     matplotlib \

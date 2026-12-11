@@ -10,15 +10,12 @@ This project presents a development framework for training a Behavior Foundation
  - Offline trainir, Immitation learning like
 
 
-# 🎓  Tutorial for training
-To train model on your own data use this [tutoral](tutorial.md)
-
 ## Vanilla Forward-Backward BFM
 
 The measured-state, reward-free Vanilla FB pipeline is documented in
 [docs/vanilla_fb.md](docs/vanilla_fb.md), including Zarr v2 collection, training,
 goal/reward inference and Isaac evaluation commands. It uses 28D measured
-states and 8D right-arm actions, independently of the legacy BC pipeline.
+states and 8D right-arm actions.
 See [validation results and remaining simulator prerequisites](docs/vanilla_fb_results.md).
 
 # 📊 Dataset used in project

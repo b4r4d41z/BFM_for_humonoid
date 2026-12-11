@@ -1,11 +1,5 @@
 # Vanilla Forward-Backward BFM
 
-This implementation is reward-free Vanilla FB, not the existing supervised
-`bc.policy.FBCPRAgent`. It supports measured KUAVO transitions, offline training,
-complete-state and reward prompts, and autonomous policy execution through the
-existing Isaac interface. No CPR discriminator, BC loss, advantage weighting,
-vision model, or scripted task controller is used.
-
 ## Repository audit and implementation checklist
 
 Development base: `origin/zarr-pipeline`,
@@ -28,16 +22,6 @@ Audit findings:
   `_apply_action` clips to articulation limits and maps two six-value hand
   prototypes into binary claw positions. The 26D policy observation combines
   measured arm angles with commanded hand prototypes. It is not the new FB state.
-* `tools/data_conversion/bag_to_zarr.py` explicitly declares
-  `state_source=recorded_command_proxy`, `measured_robot_state=False`. Its 26D
-  Zarr v1 files cannot supply measured physical transitions. They are rejected,
-  not converted into invented observations.
-* `bc/buffers/offline_buffer.py` and the existing policy are tied to BC's 26D
-  HDF5/action contract. The new small-state replay has independent dimensions.
-* `bfm/fb_cpr/` and `scripts/bfm/` contain empty stubs on this base. They are left
-  untouched and are not the implementation documented here.
-* The existing `RolloutRecorder` stores actions and observation shapes, not all
-  measured signals. `BFMRecorder` is an opt-in direct-export path.
 * Reused infrastructure: scene/control code, canonical joint names verified
   against `configs/robot_mappings/kuavo_real_to_isaac_arm14.json`, hand prototypes
   and environment claw conversion, `create_isaaclab_env`, and `PolicyScheduler`.
@@ -61,9 +45,7 @@ TestTrainingEnv + IsaacTransitionBridge (measured signals before auto-reset)
 
 `bfm/contracts/kuavo.py` defines the physical contract and deterministic adapters.
 `bfm/data/` owns validation, atomic episode writing, manifests, replay and fixed
-normalization. `bfm/fb/` owns the algorithm, inference and training. Runtime
-modules do not import the BC trainer or policy. Existing wrapper exports are
-lazy so importing the FB runner does not initialize BC components.
+normalization. `bfm/fb/` owns the algorithm, inference and training.
 
 ## Exact algorithm
 
