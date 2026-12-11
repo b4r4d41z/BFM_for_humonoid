@@ -25,7 +25,10 @@ class AsyncEvaluation(Evaluation):
                 options.get('control_architecture') != 'decoupled_teleoperation_v1'):
             raise ValueError('Asynchronous evaluation requires decoupled v4')
         super().__init__(runtime, buffer, logger, **options)
-        self.scheduler = SimPolicyClock(15)
+        import os
+        policy_hz = int(os.environ.get("BFM_TEST_POLICY_HZ", "15"))
+        self.scheduler = SimPolicyClock(policy_hz)
+        logger.summary["experimental_policy_hz"] = policy_hz
         self.last_progress = self.clock()
         self.generation = 1
         self.last_publish_ns = None

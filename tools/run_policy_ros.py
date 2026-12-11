@@ -94,9 +94,11 @@ def main():
             self.evaluation = evaluator(runtime, self.buffer, logger, mode=mode, warmup_ticks=warmup,
                                          max_policy_steps=maximum, max_arm_delta_rad=delta, control_contract_version=4 if v4 else 3, control_architecture=cfg.get('control_architecture'))
             qos=QoSProfile(depth=1,reliability=ReliabilityPolicy.BEST_EFFORT)
+            camera_qos=QoSProfile(depth=1,reliability=ReliabilityPolicy.RELIABLE)
+
             self.create_subscription(JointState,cfg['joint_topic'],lambda m:self.receive('joints',m),qos)
             for c in cfg['cameras']:
-                self.create_subscription(Image,cfg['camera_topics'][c],lambda m,c=c:self.receive(c,m),qos)
+                self.create_subscription(Image,cfg['camera_topics'][c],lambda m,c=c:self.receive(c,m),camera_qos)
             if v4:
                 if not asynchronous: self.scheduler=SimPolicyClock(15)
                 if decoupled:
